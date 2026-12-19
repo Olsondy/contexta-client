@@ -1,0 +1,37 @@
+<view wx:if="{{!hidden}}" class="ctxa-tab-backdrop ctxa-tab-backdrop--{{theme}} {{resumeOpen ? 'ctxa-tab-backdrop--sheet' : ''}}" aria-hidden="true">
+  <view class="ctxa-tab-backdrop__blur ctxa-tab-backdrop__blur--1" />
+  <view class="ctxa-tab-backdrop__blur ctxa-tab-backdrop__blur--2" />
+  <view class="ctxa-tab-backdrop__blur ctxa-tab-backdrop__blur--3" />
+  <view class="ctxa-tab-backdrop__blur ctxa-tab-backdrop__blur--4" />
+  <view class="ctxa-tab-backdrop__tint" />
+</view>
+<view wx:if="{{!hidden}}" class="ctxa-tab-bar ctxa-tab-bar--{{theme}} {{resumeAvailable || resumePending ? 'ctxa-tab-bar--shortcut' : ''}} {{resumeCollapsing ? 'ctxa-tab-bar--collapsing' : ''}}" role="navigation" aria-label="一级导航">
+  <image wx:if="{{resumeAvailable || resumePending || resumeCollapsing}}" class="ctxa-tab-bar__crest" src="/static/tabbar/dock-crest-{{theme}}.png" mode="scaleToFill" aria-hidden="true" />
+  <view class="ctxa-tab-bar__items">
+    <view
+      wx:for="{{items}}"
+      wx:key="pagePath"
+      class="ctxa-tab-bar__item ctxa-tab-bar__item--fold-{{index}} {{selected === index ? 'ctxa-tab-bar__item--selected' : ''}} {{selectionAnimating && popIndex === index ? 'ctxa-tab-bar__item--popping' : ''}}"
+      style="{{(resumeAvailable || resumePending) && index === 2 ? 'margin-left:20%;' : ''}}"
+      data-index="{{index}}"
+      role="button"
+      aria-label="{{item.text}}"
+      aria-current="{{selected === index ? 'page' : ''}}"
+      bindtap="switchTab"
+    >
+      <image
+        class="ctxa-tab-bar__icon"
+        src="{{selected === index ? item.selectedIconPath : item.iconPath}}"
+        mode="aspectFit"
+        aria-hidden="true"
+        bindanimationend="onSelectionAnimationEnd"
+      />
+      <view class="ctxa-tab-bar__dot" aria-hidden="true" />
+    </view>
+  </view>
+  <!-- Client ADR 0042: opens the home's progress drawer; close while open, badge with unfinished groups. -->
+  <view wx:if="{{resumeAvailable || resumePending || resumeCollapsing}}" class="ctxa-tab-bar__resume {{resumeBusy || !resumeAvailable || resumeOpen || !resumeCount ? 'ctxa-tab-bar__resume--busy' : ''}} {{!resumeAvailable ? 'ctxa-tab-bar__resume--pending' : ''}}" role="button" aria-label="{{resumeLabel}}" aria-expanded="{{resumeOpen}}" aria-disabled="{{resumeBusy || !resumeAvailable}}" bindtap="resume">
+    <image class="ctxa-tab-bar__resume-icon" src="/static/tabbar/{{resumeOpen ? 'x' : 'clock-counter-clockwise'}}-{{theme}}.png" mode="aspectFit" aria-hidden="true" />
+    <view wx:if="{{resumeCount > 0 && !resumeOpen}}" class="ctxa-tab-bar__badge" aria-hidden="true">{{resumeCount > 99 ? '99+' : resumeCount}}</view>
+  </view>
+</view>

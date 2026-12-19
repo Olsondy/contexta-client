@@ -1,0 +1,31 @@
+# Secret scanning for CI (`secrets` job in .github/workflows/check.yml): gitleaks default rules
+# plus allowlists for verified non-secrets. Add an entry only after checking the value is not a
+# real credential; prefer an obviously fake placeholder over a new entry.
+title = "contexta-client"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Verified placeholders"
+condition = "AND"
+regexTarget = "secret"
+paths = [
+  '''^contracts/server/fixtures\.v1\.json$''',
+  '''^test/''',
+]
+regexes = [
+  # Example share token in the server API fixtures and their tests (server ADR 0103 §2).
+  '''^q8Zt3vN0bW1yR4cK7mXp2A$''',
+]
+
+[[allowlists]]
+description = "Server contract checksums (scripts/sync-server-contract.mjs); they change on every contract sync"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''^contracts/server/source\.json$''',
+  '''^scripts/sync-server-contract\.mjs$''',
+  '''^src/api/generated/server-api\.ts$''',
+]
+regexes = [ '''(?:openApi|fixtures)Sha256['"]?\s*:\s*['"][0-9a-f]{64}['"]''', ]

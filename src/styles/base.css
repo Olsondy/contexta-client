@@ -1,0 +1,234 @@
+/* #ifdef H5 */
+* {
+  box-sizing: border-box;
+}
+/* #endif */
+
+/* #ifdef MP-WEIXIN */
+page,
+view,
+text,
+button,
+input,
+textarea,
+image,
+scroll-view,
+swiper,
+swiper-item,
+navigator {
+  box-sizing: border-box;
+}
+/* #endif */
+
+page {
+  min-height: 100%;
+  background: var(--ctxa-canvas);
+  color: var(--ctxa-ink);
+  font-family: var(--ctxa-font-ui);
+  font-size: 16px;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button::after,
+uni-button::after {
+  border: 0;
+}
+
+.ctxa-type-word {
+  font-family: var(--ctxa-font-word);
+  font-weight: 700;
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+[data-page-motion] [data-animate] {
+  --stagger: 0;
+  --delay: var(--ctxa-motion-page-arrival-stagger);
+  --start: 0ms;
+}
+
+[data-page-motion][data-animation-controller='true'] [data-animate] {
+  animation: ctxa-page-slide-enter
+    var(--ctxa-motion-page-arrival-duration)
+    var(--ctxa-motion-page-arrival-ease)
+    both;
+  animation-delay: calc(var(--stagger) * var(--delay) + var(--start));
+}
+
+[data-page-motion][data-animation-controller='false'] [data-animate] {
+  animation: none;
+}
+
+.ctxa-page-enter {
+  animation: ctxa-page-enter 360ms var(--ctxa-ease) both;
+}
+
+.animate-settle-in {
+  animation: ctxa-settle-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-head-shake {
+  animation: ctxa-head-shake 220ms ease-in-out both;
+}
+
+.animate-bookmark-pop {
+  animation: ctxa-bookmark-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ctxa-text-highlight {
+  color: var(--ctxa-accent-strong);
+  font-weight: 900;
+  background-image: linear-gradient(180deg, transparent 75%, var(--ctxa-highlight) 75%);
+  padding: 0 2px 1px;
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@keyframes ctxa-settle-in {
+  from {
+    opacity: 0.24;
+    transform: scale(0.84);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ctxa-head-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  24% {
+    transform: translateX(-3px);
+  }
+
+  52% {
+    transform: translateX(3px);
+  }
+
+  76% {
+    transform: translateX(-1px);
+  }
+}
+
+@keyframes ctxa-bookmark-pop {
+  0% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+
+  32% {
+    transform: scale(1.28);
+    filter: drop-shadow(0 0 10px var(--ctxa-favourite-glow));
+  }
+
+  58% {
+    transform: scale(0.92);
+  }
+
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 transparent);
+  }
+}
+
+@keyframes ctxa-page-slide-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--ctxa-motion-page-arrival-distance), 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ctxa-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* #ifdef H5 */
+@media (prefers-reduced-motion: reduce) {
+  .ctxa-page-enter,
+  .animate-settle-in,
+  .animate-head-shake,
+  .animate-bookmark-pop {
+    animation: none;
+  }
+
+  [data-page-motion][data-animation-controller='true'] [data-animate] {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+  margin: 0;
+  background: var(--ctxa-canvas-outside);
+  color-scheme: dark;
+}
+
+html[data-ctxa-theme='light'] {
+  color-scheme: light;
+}
+/* #endif */
+/* Content handoffs are separate from route entrance transforms and always finish visible. */
+.ctxa-content-reveal { animation: ctxa-content-reveal 200ms ease both; }
+.ctxa-resource-image { transition: opacity 200ms ease; }
+@keyframes ctxa-content-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ctxa-content-reveal { animation: none; }
+  .ctxa-resource-image { transition: none; }
+}
+
+/* Small wordbook cover: hardcover corners and a spine crease, matching the wordbook deck. */
+.ctxa-book-thumb {
+  border-radius: 2px 6px 6px 2px;
+}
+
+.ctxa-book-thumb::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 10%;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.18) 75%, transparent);
+  pointer-events: none;
+}

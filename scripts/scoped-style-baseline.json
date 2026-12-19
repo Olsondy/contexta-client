@@ -1,0 +1,705 @@
+{
+  "src/components/ctxa/AccountHeader.vue": {
+    ".ctxa-account-header__identity": [
+      "max-width"
+    ],
+    ".ctxa-account-header__placeholder": [
+      "background"
+    ],
+    ".ctxa-account-header__unauthenticated": [
+      "background"
+    ],
+    ".ctxa-account-header__unauthenticated-head, .ctxa-account-header__unauthenticated-body": [
+      "background"
+    ]
+  },
+  "src/components/ctxa/ActionSheet.vue": {
+    ".ctxa-action-sheet__option": [
+      "border-radius",
+      "box-sizing",
+      "line-height",
+      "margin"
+    ],
+    ".ctxa-action-sheet__option--pressed": [
+      "background"
+    ]
+  },
+  "src/components/ctxa/AppHeader.vue": {
+    ".app-header": [
+      "height",
+      "left",
+      "padding",
+      "position",
+      "top",
+      "width",
+      "z-index"
+    ],
+    ".app-header__back": [
+      "align-items",
+      "background",
+      "border",
+      "color",
+      "display",
+      "font-size",
+      "height",
+      "justify-content",
+      "margin",
+      "padding",
+      "width"
+    ],
+    ".app-header__bar": [
+      "align-items",
+      "display",
+      "height",
+      "position",
+      "width",
+      "z-index"
+    ],
+    ".app-header__brand": [
+      "color",
+      "font-family",
+      "font-size",
+      "font-weight",
+      "letter-spacing",
+      "line-height",
+      "overflow",
+      "text-align",
+      "text-overflow",
+      "white-space"
+    ],
+    ".app-header__brand-group": [
+      "align-items",
+      "display",
+      "height",
+      "justify-self",
+      "position"
+    ],
+    ".app-header__env-badge": [
+      "align-items",
+      "background",
+      "border",
+      "border-radius",
+      "color",
+      "display",
+      "font-size",
+      "font-weight",
+      "height",
+      "left",
+      "letter-spacing",
+      "line-height",
+      "padding",
+      "position",
+      "top",
+      "white-space"
+    ],
+    ".app-header__host-reserve": [
+      "height",
+      "width"
+    ],
+    ".app-header__logo": [
+      "align-items",
+      "display",
+      "height",
+      "justify-content",
+      "min-height",
+      "min-width"
+    ]
+  },
+  "src/components/ctxa/AppShell.vue": {
+    ".ctxa-session-gate": [
+      "align-items",
+      "box-sizing",
+      "display",
+      "flex-direction",
+      "justify-content",
+      "min-height",
+      "padding",
+      "text-align"
+    ],
+    ".ctxa-session-gate__action": [
+      "margin-top",
+      "max-width",
+      "width"
+    ],
+    ".ctxa-session-gate__message": [
+      "color",
+      "font-size",
+      "line-height",
+      "max-width"
+    ],
+    ".ctxa-stage": [
+      "background",
+      "min-height",
+      "overflow",
+      "position"
+    ],
+    ".ctxa-stage__content": [
+      "min-height"
+    ],
+    ".ctxa-stage__content--header": [
+      "display",
+      "flex-direction",
+      "min-height",
+      "padding-top"
+    ],
+    ".ctxa-stage__content--primary": [
+      "padding-bottom"
+    ],
+    ".ctxa-viewport": [
+      "background",
+      "min-height"
+    ]
+  },
+  "src/components/ctxa/BottomSheet.vue": {
+    ".ctxa-sheet__body": [
+      "max-height"
+    ]
+  },
+  "src/components/ctxa/BrandIntro.vue": {
+    ".brand-intro": [
+      "bottom",
+      "left",
+      "overflow",
+      "position",
+      "right",
+      "top",
+      "z-index"
+    ]
+  },
+  "src/components/ctxa/Buddy.vue": {
+    ".ctxa-buddy": [
+      "overflow",
+      "position"
+    ],
+    ".ctxa-buddy--framed": [
+      "border-radius"
+    ],
+    ".ctxa-buddy__heart": [
+      "height",
+      "margin",
+      "position",
+      "width"
+    ],
+    ".ctxa-buddy__heart-icon": [
+      "color",
+      "height",
+      "width"
+    ],
+    ".ctxa-buddy__layer": [
+      "height",
+      "left",
+      "position",
+      "top",
+      "width"
+    ],
+    ".ctxa-buddy__stage, .ctxa-buddy__rig": [
+      "height",
+      "left",
+      "position",
+      "top",
+      "width"
+    ],
+    ".ctxa-buddy__zone": [
+      "height",
+      "left",
+      "position",
+      "width"
+    ],
+    ".ctxa-buddy__zone--body": [
+      "top"
+    ],
+    ".ctxa-buddy__zone--head": [
+      "top"
+    ]
+  },
+  "src/components/ctxa/BuddyPeek.vue": {
+    ".ctxa-buddy-peek__arc": [
+      "border",
+      "border-radius",
+      "box-sizing",
+      "position"
+    ],
+    ".ctxa-buddy-peek__arcs": [
+      "height",
+      "position",
+      "width"
+    ],
+    ".ctxa-buddy-peek__pose, .ctxa-buddy-peek__grip, .ctxa-buddy-peek__grip-layer": [
+      "height",
+      "left",
+      "position",
+      "top",
+      "width"
+    ]
+  },
+  "src/components/ctxa/Button.vue": {
+    ".ctxa-button": [
+      "align-items",
+      "border",
+      "border-radius",
+      "display",
+      "font-size",
+      "font-weight",
+      "gap",
+      "justify-content",
+      "line-height",
+      "margin",
+      "min-height",
+      "padding"
+    ],
+    ".ctxa-button--block": [
+      "width"
+    ],
+    ".ctxa-button--primary, .ctxa-button--primary.ctxa-button--stable-disabled[disabled]": [
+      "background",
+      "color"
+    ],
+    ".ctxa-button--quiet, .ctxa-button--quiet.ctxa-button--stable-disabled[disabled]": [
+      "background",
+      "color",
+      "min-height"
+    ],
+    ".ctxa-button--secondary, .ctxa-button--secondary.ctxa-button--stable-disabled[disabled]": [
+      "background",
+      "border-color",
+      "color"
+    ],
+    ".ctxa-button__loader": [
+      "border",
+      "border-radius",
+      "border-right-color",
+      "height",
+      "width"
+    ]
+  },
+  "src/components/ctxa/DailyGoal.vue": {
+    ".ctxa-daily-goal__ring": [
+      "margin"
+    ]
+  },
+  "src/components/ctxa/GoalInfoDialog.vue": {
+    ".goal-info__tick": [
+      "background",
+      "border-radius",
+      "height",
+      "left",
+      "margin",
+      "top",
+      "width"
+    ],
+    ".goal-info__tick--long": [
+      "height",
+      "margin-top"
+    ]
+  },
+  "src/components/ctxa/GoalPlanProgress.vue": {
+    ".plan-info__tick": [
+      "background",
+      "border-radius",
+      "height",
+      "left",
+      "margin",
+      "top",
+      "width"
+    ],
+    ".plan-info__tick--long": [
+      "height",
+      "margin-top"
+    ]
+  },
+  "src/components/ctxa/GoalPlanSheet.vue": {
+    ".goal-field": [
+      "border-bottom",
+      "box-sizing"
+    ],
+    ".goal-field__input": [
+      "box-sizing",
+      "line-height"
+    ]
+  },
+  "src/components/ctxa/GoalQuestionnaire.vue": {
+    ".goal-skeleton": [
+      "background"
+    ]
+  },
+  "src/components/ctxa/GoalRing.vue": {
+    ".ctxa-goal-ring__arc": [
+      "width"
+    ],
+    ".ctxa-goal-ring__arc--left": [
+      "border-bottom-color",
+      "border-left-color",
+      "left"
+    ],
+    ".ctxa-goal-ring__arc--right": [
+      "border-right-color",
+      "border-top-color",
+      "right"
+    ],
+    ".ctxa-goal-ring__half": [
+      "height",
+      "overflow",
+      "position",
+      "top",
+      "width"
+    ],
+    ".ctxa-goal-ring__half--left": [
+      "left"
+    ],
+    ".ctxa-goal-ring__half--right": [
+      "right"
+    ],
+    ".ctxa-goal-ring__track": [
+      "border-color",
+      "left"
+    ],
+    ".ctxa-goal-ring__track, .ctxa-goal-ring__arc": [
+      "border",
+      "border-radius",
+      "box-sizing",
+      "height",
+      "position",
+      "top",
+      "width"
+    ]
+  },
+  "src/components/ctxa/PracticeDialog.vue": {
+    ".practice-week__bar": [
+      "border-radius"
+    ],
+    ".practice-week__goal": [
+      "border-top",
+      "height"
+    ]
+  },
+  "src/components/ctxa/Progress.vue": {
+    ".progress": [
+      "background",
+      "border-radius",
+      "height",
+      "overflow"
+    ],
+    ".progress-wrap": [
+      "padding",
+      "width"
+    ],
+    ".progress__value": [
+      "background",
+      "border-radius",
+      "height"
+    ]
+  },
+  "src/components/ctxa/ReadingLike.vue": {
+    ".ctxa-reading-like__pill--liked": [
+      "background"
+    ]
+  },
+  "src/components/ctxa/ResourceImage.vue": {
+    ".ctxa-resource-image__shimmer": [
+      "background"
+    ]
+  },
+  "src/components/ctxa/WordDetail.vue": {
+    ".ctxa-word-detail__action": [
+      "bottom"
+    ],
+    ".ctxa-word-detail__scrim": [
+      "background",
+      "top"
+    ],
+    ".ctxa-word-detail__slots": [
+      "top"
+    ]
+  },
+  "src/components/ctxa/WordDetailCard.vue": {
+    ".ctxa-word-detail-card__fade": [
+      "background"
+    ],
+    ".ctxa-word-detail-card__fade--bottom": [
+      "background"
+    ],
+    ".ctxa-word-detail-card__related--pressed": [
+      "background"
+    ]
+  },
+  "src/components/ctxa/WordFan.vue": {
+    ".ctxa-word-fan__card--unlock": [
+      "border-color"
+    ]
+  },
+  "src/components/ctxa/WordbookDetailDialog.vue": {
+    ".ctxa-wbd__bar-bg": [
+      "background",
+      "bottom"
+    ],
+    ".ctxa-wbd__bar-bg, .ctxa-wbd__bar-edge": [
+      "z-index"
+    ],
+    ".ctxa-wbd__bar-edge": [
+      "background"
+    ],
+    ".ctxa-wbd__bar-english": [
+      "font-family",
+      "font-weight",
+      "letter-spacing",
+      "line-height",
+      "padding-bottom"
+    ],
+    ".ctxa-wbd__close-icon": [
+      "background-color",
+      "color"
+    ],
+    ".ctxa-wbd__content": [
+      "min-height",
+      "padding-bottom"
+    ],
+    ".ctxa-wbd__cta": [
+      "background",
+      "padding-bottom"
+    ],
+    ".ctxa-wbd__fill--some": [
+      "min-width"
+    ],
+    ".ctxa-wbd__hero": [
+      "height"
+    ],
+    ".ctxa-wbd__shade": [
+      "background"
+    ],
+    ".ctxa-wbd__spacer": [
+      "height"
+    ],
+    ".ctxa-wbd__tile": [
+      "background-color"
+    ],
+    ".ctxa-wbd__tile--locked": [
+      "background-color"
+    ]
+  },
+  "src/components/ctxa/WordbookTitle.vue": {
+    ".ctxa-wordbook-title__name": [
+      "padding-bottom"
+    ],
+    ".ctxa-wordbook-title__name, .ctxa-wordbook-title__one, .ctxa-wordbook-title__probe": [
+      "font-family",
+      "font-weight",
+      "letter-spacing",
+      "line-height"
+    ],
+    ".ctxa-wordbook-title__one": [
+      "line-height",
+      "padding-bottom"
+    ],
+    ".ctxa-wordbook-title__probe": [
+      "font-size",
+      "left",
+      "position",
+      "top",
+      "white-space"
+    ]
+  },
+  "src/pages/account/index.vue": {
+    ".archive-row--host": [
+      "border-radius"
+    ],
+    ".archive-row--host, .archive-save": [
+      "line-height",
+      "margin"
+    ],
+    ".archive-xp": [
+      "display"
+    ],
+    ".archive-xp__col": [
+      "align-items",
+      "display"
+    ]
+  },
+  "src/pages/index.vue": {
+    ".word-fan__skeleton": [
+      "margin-left"
+    ]
+  },
+  "src/pages/onboarding/index.vue": {
+    ".onboarding-card": [
+      "background",
+      "border-radius",
+      "box-sizing",
+      "display",
+      "flex-direction",
+      "height",
+      "left",
+      "overflow-y",
+      "padding",
+      "position",
+      "right",
+      "top"
+    ],
+    ".onboarding-card--current": [
+      "z-index"
+    ],
+    ".onboarding-card--done": [
+      "z-index"
+    ],
+    ".onboarding-card--last": [
+      "z-index"
+    ],
+    ".onboarding-card--next": [
+      "z-index"
+    ],
+    ".onboarding-pill": [
+      "position"
+    ],
+    ".onboarding-stack": [
+      "height",
+      "min-height"
+    ]
+  },
+  "src/pages/profile/index.vue": {
+    ".about-contact-link": [
+      "border-radius",
+      "margin-bottom",
+      "margin-top"
+    ],
+    ".profile-page-content": [
+      "padding-bottom"
+    ],
+    ".profile-setting-button": [
+      "border-radius",
+      "line-height",
+      "margin"
+    ],
+    ".profile-setting-button--pressed": [
+      "background"
+    ],
+    ".profile-setting-row": [
+      "box-sizing",
+      "height"
+    ],
+    ".profile-skeleton": [
+      "background"
+    ]
+  },
+  "src/pages/saved/index.vue": {
+    ".saved-item": [
+      "align-items",
+      "background",
+      "border",
+      "border-bottom",
+      "border-radius",
+      "color",
+      "display",
+      "gap",
+      "justify-content",
+      "margin",
+      "min-height",
+      "padding",
+      "text-align",
+      "width"
+    ],
+    ".saved-item__wordbook-tag--more": [
+      "border-style"
+    ],
+    ".saved-list": [
+      "background",
+      "border-radius",
+      "overflow"
+    ],
+    ".saved-page": [
+      "flex",
+      "padding",
+      "width"
+    ],
+    ".saved-page__copy": [
+      "color",
+      "font-size",
+      "line-height",
+      "max-width"
+    ],
+    ".saved-page__intro": [
+      "display",
+      "flex-direction",
+      "gap",
+      "margin-bottom"
+    ],
+    ".saved-page__note": [
+      "color",
+      "display",
+      "font-size",
+      "line-height",
+      "margin-top",
+      "text-align"
+    ],
+    ".saved-page__tag-hint": [
+      "color",
+      "font-size",
+      "line-height",
+      "max-width"
+    ],
+    ".saved-wordbook-option--pressed": [
+      "background"
+    ]
+  },
+  "src/pages/today/index.vue": {
+    ".today-arc__segment": [
+      "background",
+      "border-radius",
+      "height",
+      "left",
+      "margin",
+      "top",
+      "width"
+    ],
+    ".today-arc__segment--lit": [
+      "background"
+    ],
+    ".today-skeleton": [
+      "background"
+    ]
+  },
+  "src/pages/wordbooks/index.vue": {
+    ".wordbook-cover": [
+      "background",
+      "border-radius",
+      "height",
+      "left",
+      "position",
+      "top",
+      "width"
+    ],
+    ".wordbook-cover-fit": [
+      "flex",
+      "height",
+      "max-height",
+      "position",
+      "width"
+    ],
+    ".wordbook-cover-placeholder": [
+      "border-radius"
+    ],
+    ".wordbook-cover__access": [
+      "background",
+      "color"
+    ],
+    ".wordbook-cover__media": [
+      "border-radius",
+      "overflow"
+    ],
+    ".wordbook-deck": [
+      "bottom",
+      "box-sizing",
+      "left",
+      "overflow",
+      "padding",
+      "right",
+      "top"
+    ],
+    ".wordbook-empty-cover": [
+      "border"
+    ],
+    ".wordbook-skeleton": [
+      "background",
+      "overflow",
+      "position"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "repository": "contexta-server",
+  "commit": "03f99b0f9839db70362c51cfa57e58e699859545",
+  "openApiSha256": "1cee1ffce71798f8e565e03cb43745ce6e35ac42d1769fa04d0aff5f2b510bac",
+  "fixturesSha256": "4aa191fab0692993c83afd9594f52e39e6ec32ae6a0200b5e98016dc4ee626f4",
+  "clientApiVersion": "12.10.0",
+  "clientSchemaVersion": "client-content.v2"
+}

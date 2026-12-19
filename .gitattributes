@@ -1,0 +1,4 @@
+# Keep text and immutable SVG assets byte-identical across Windows and Unix.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -1,0 +1,86 @@
+@import "./theme.generated.wxss";
+
+.ctxa-tab-backdrop {
+  position: fixed;
+  z-index: 39;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/*
+ * Progressive blur: each layer blurs a band and overlaps the next, so the blur grows 1 → 8px towards
+ * the bottom without a visible edge. Without mask support only the tint gradient remains.
+ */
+.ctxa-tab-backdrop__blur,
+.ctxa-tab-backdrop__tint { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.ctxa-tab-backdrop__blur { display: none; }
+@supports ((-webkit-mask-image: linear-gradient(#000, transparent)) or (mask-image: linear-gradient(#000, transparent))) {
+  .ctxa-tab-backdrop__blur { display: block; }
+  .ctxa-tab-backdrop__blur--1 { -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px); -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 25%, #000 50%, transparent 62%); mask-image: linear-gradient(180deg, transparent 0%, #000 25%, #000 50%, transparent 62%); }
+  .ctxa-tab-backdrop__blur--2 { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); -webkit-mask-image: linear-gradient(180deg, transparent 25%, #000 50%, #000 62%, transparent 75%); mask-image: linear-gradient(180deg, transparent 25%, #000 50%, #000 62%, transparent 75%); }
+  .ctxa-tab-backdrop__blur--3 { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); -webkit-mask-image: linear-gradient(180deg, transparent 50%, #000 62%, #000 75%, transparent 87%); mask-image: linear-gradient(180deg, transparent 50%, #000 62%, #000 75%, transparent 87%); }
+  .ctxa-tab-backdrop__blur--4 { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); -webkit-mask-image: linear-gradient(180deg, transparent 62%, #000 75%); mask-image: linear-gradient(180deg, transparent 62%, #000 75%); }
+}
+
+/* Native component geometry matches CtxaFloatingDock; tokens are generated per theme. */
+.ctxa-tab-bar {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 40;
+  right: 12px;
+  left: 12px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: 22px;
+}
+.ctxa-tab-bar__items { position: relative; z-index: 1; display: flex; flex: 1; min-width: 0; height: 48px; }
+.ctxa-tab-bar__crest { position: absolute; z-index: 0; left: 50%; top: -14px; margin-left: -56px; width: 112px; height: 15px; pointer-events: none; }
+.ctxa-tab-bar__item { position: relative; z-index: 1; display: flex; flex: 0 0 25%; min-width: 44px; height: 48px; align-items: center; justify-content: center; }
+.ctxa-tab-bar__icon { display: block; width: 23px; height: 23px; }
+/*
+ * No sliding highlight: the centre button already owns the filled circle. The selected item swaps to
+ * its solid icon, pops once when tapped and shows a small dot, a cue that does not rely on colour.
+ */
+.ctxa-tab-bar__dot { position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; opacity: 0; transform: scale(0); transition: opacity 180ms ease, transform 260ms cubic-bezier(.34, 1.56, .64, 1); }
+.ctxa-tab-bar__item--selected .ctxa-tab-bar__dot { opacity: 1; transform: scale(1); }
+.ctxa-tab-bar__item--popping .ctxa-tab-bar__icon { animation: ctxa-tab-select 320ms cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes ctxa-tab-select {
+  0% { transform: scale(.82); }
+  55% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.ctxa-tab-bar--shortcut .ctxa-tab-bar__item { flex: 0 0 20%; }
+/*
+ * Only a held slot confirmed empty folds back; the shortcut otherwise never moves the bar.
+ * The layout snaps to four slots at once and each icon slides in from its five-slot centre, so only
+ * transform animates. Offsets are in units of the new 25% item: centres move from 10/30/70/90% to
+ * 12.5/37.5/62.5/87.5% of the row.
+ */
+.ctxa-tab-bar--collapsing .ctxa-tab-bar__item { animation: 280ms cubic-bezier(.22, 1, .36, 1) both; }
+.ctxa-tab-bar--collapsing .ctxa-tab-bar__item--fold-0 { animation-name: ctxa-tab-fold-0; }
+.ctxa-tab-bar--collapsing .ctxa-tab-bar__item--fold-1 { animation-name: ctxa-tab-fold-1; }
+.ctxa-tab-bar--collapsing .ctxa-tab-bar__item--fold-2 { animation-name: ctxa-tab-fold-2; }
+.ctxa-tab-bar--collapsing .ctxa-tab-bar__item--fold-3 { animation-name: ctxa-tab-fold-3; }
+@keyframes ctxa-tab-fold-0 { from { transform: translateX(-10%); } to { transform: none; } }
+@keyframes ctxa-tab-fold-1 { from { transform: translateX(-30%); } to { transform: none; } }
+@keyframes ctxa-tab-fold-2 { from { transform: translateX(30%); } to { transform: none; } }
+@keyframes ctxa-tab-fold-3 { from { transform: translateX(10%); } to { transform: none; } }
+.ctxa-tab-bar--collapsing .ctxa-tab-bar__crest,
+.ctxa-tab-bar--collapsing .ctxa-tab-bar__resume { opacity: 0; transform: scale(.86); transition: opacity 200ms ease, transform 200ms ease; pointer-events: none; }
+.ctxa-tab-bar__resume { position: absolute; z-index: 1; left: 50%; top: -8px; margin-left: -24px; box-sizing: border-box; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: filter 120ms ease; }
+.ctxa-tab-bar__resume-icon { display: block; width: 26px; height: 26px; }
+.ctxa-tab-bar__badge { position: absolute; top: -4px; right: -6px; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+/* Filled like the selected tab; the badge, not a ripple, says there is unfinished work. */
+.ctxa-tab-bar__resume:active { filter: brightness(.92); }
+@media (prefers-reduced-motion: reduce) {
+  .ctxa-tab-bar__item--popping .ctxa-tab-bar__icon { animation: none; }
+  .ctxa-tab-bar__dot { transition: none; }
+  .ctxa-tab-bar--collapsing .ctxa-tab-bar__item,
+    .ctxa-tab-bar--collapsing .ctxa-tab-bar__crest,
+  .ctxa-tab-bar--collapsing .ctxa-tab-bar__resume { transition: none; }
+}

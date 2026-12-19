@@ -1,0 +1,217 @@
+/* Palette source of truth. Host colors and navigation assets are generated from this file. */
+page,
+:root {
+  --ctxa-brand-primary: #fcf9e8;
+  --ctxa-brand-secondary: var(--ctxa-accent);
+  --ctxa-canvas: #252825;
+  --ctxa-canvas-outside: #1c1f1c;
+  --ctxa-surface: #2e312e;
+  --ctxa-surface-accent: #3b3932;
+  --ctxa-surface-muted: #363a36;
+  --ctxa-surface-strong: #404540;
+  --ctxa-ink: #f3f4ef;
+  --ctxa-ink-secondary: #c7cbc4;
+  --ctxa-ink-tertiary: #a5aca3;
+  --ctxa-line: #4b504b;
+  --ctxa-line-strong: #687068;
+  --ctxa-accent: #d4b572;
+  --ctxa-accent-strong: #e8cca0;
+  --ctxa-positive: #7bc7a4;
+  --ctxa-negative: #e0a095;
+  --ctxa-favourite: var(--ctxa-accent);
+  --ctxa-favourite-glow: rgba(212, 181, 114, 0.55);
+  --ctxa-focus: var(--ctxa-accent-strong);
+  --ctxa-action: var(--ctxa-accent);
+  --ctxa-on-action: var(--ctxa-canvas);
+
+  --ctxa-font-ui: "Satoshi", "Tsanger YuYang", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+  --ctxa-font-brand: "Jaldi", "Tsanger YuYang", "Helvetica Neue", Arial, sans-serif;
+  --ctxa-font-word: "Satoshi", "Trebuchet MS", sans-serif;
+  --ctxa-font-phonetic: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --ctxa-brand-title-size: 23px;
+  --ctxa-brand-title-tracking: 0.04em;
+  --ctxa-word-size-front: clamp(50px, 14.9vw, 56px);
+  --ctxa-word-size-back: clamp(2rem, 9vw, 2.25rem);
+  --ctxa-word-size-compact-front: clamp(38px, 11.7vw, 44px);
+  --ctxa-word-size-compact-back: clamp(1.875rem, 8.5vw, 2.125rem);
+  --ctxa-word-size-long-front: clamp(32px, 10.4vw, 39px);
+  --ctxa-word-size-long-back: clamp(1.5rem, 6.8vw, 1.75rem);
+  --ctxa-word-size-extra-long-front: clamp(28px, 8.5vw, 32px);
+  --ctxa-word-size-extra-long-back: clamp(1.35rem, 6vw, 1.55rem);
+  --ctxa-word-size-ultra-long-front: clamp(24px, 7.2vw, 27px);
+  --ctxa-word-size-ultra-long-back: clamp(1.25rem, 5.5vw, 1.4rem);
+
+  --ctxa-nav-bg: var(--ctxa-surface);
+  --ctxa-nav-ink: var(--ctxa-ink);
+  --ctxa-nav-ink-muted: var(--ctxa-ink-tertiary);
+  --ctxa-nav-border: var(--ctxa-line);
+  --ctxa-nav-active: var(--ctxa-surface-muted);
+  --ctxa-nav-focus: var(--ctxa-focus);
+
+  --ctxa-header-ink: var(--ctxa-ink);
+  --ctxa-header-surface: rgba(37, 40, 37, 0.42);
+  /* The dock's fade over a sheet (the progress drawer) tints with the sheet, not the page. */
+  --ctxa-sheet-veil: rgba(46, 49, 46, 0.42);
+  --ctxa-header-blur: 8px;
+  --ctxa-header-fade-space: 16px;
+  --ctxa-header-fade-mask: linear-gradient(180deg, #000 45%, rgba(0, 0, 0, 0.7) 70%, transparent 100%);
+  --ctxa-header-border: var(--ctxa-line);
+  --ctxa-primary-nav-surface: var(--ctxa-surface);
+  --ctxa-primary-nav-ink: var(--ctxa-ink);
+  --ctxa-primary-nav-ink-muted: var(--ctxa-ink-tertiary);
+  --ctxa-primary-nav-active: var(--ctxa-accent-strong);
+  --ctxa-primary-nav-focus: var(--ctxa-focus);
+  --ctxa-stage-border: var(--ctxa-line);
+  /* Boxed buddy windows (ADR 0040 §3): lifted charcoal paper; arcs use the silhouette colour. */
+  --ctxa-buddy-stage: #2c302c;
+  /* Chips on the buddy-stage card (Lv, medals): one step lighter than the card. */
+  --ctxa-buddy-stage-chip: var(--ctxa-surface-strong);
+  --ctxa-buddy-arc: #ece4d7;
+
+  --ctxa-header-bar-height: 44px;
+  --ctxa-header-side-width: 72px;
+  --ctxa-header-space: 60px;
+  /* Shared floating navigation geometry; native component sizes remain explicit. */
+  --ctxa-primary-nav-icon-size: 20px;
+  --ctxa-primary-nav-space: 88px;
+  --ctxa-primary-nav-fade-height: 104px;
+
+  --ctxa-card-stack: #1c1f1c;
+  --ctxa-card-stack-1: #2e312e;
+  --ctxa-card-stack-2: #202320;
+  --ctxa-card-shade: rgba(10, 12, 10, 0.34);
+  --ctxa-highlight: rgba(212, 181, 114, 0.24);
+  --ctxa-scrim: rgba(10, 12, 10, 0.66);
+  /* Toasts float over choices and cards, so they sit a step above every page surface with a hairline edge.
+     The lifted surface needs its own brighter green / red to keep 4.5:1. */
+  --ctxa-toast-surface: #454a45;
+  --ctxa-toast-ink: var(--ctxa-ink);
+  --ctxa-toast-line: rgba(243, 244, 239, 0.14);
+  --ctxa-toast-positive-line: #5f8a6f;
+  --ctxa-toast-positive: #9adcbd;
+  --ctxa-toast-negative-line: #9a6c62;
+  --ctxa-toast-negative: #f2b9ae;
+  --ctxa-shimmer: rgba(243, 244, 239, 0.16);
+
+  --ctxa-radius-xs: 8px;
+  --ctxa-radius-sm: 12px;
+  --ctxa-radius-md: 16px;
+  --ctxa-radius-lg: 20px;
+  --ctxa-radius-xl: 24px;
+  --ctxa-radius-round: 999px;
+
+  --ctxa-space-1: 4px;
+  --ctxa-space-2: 8px;
+  --ctxa-space-3: 12px;
+  --ctxa-space-4: 16px;
+  --ctxa-space-5: 20px;
+  --ctxa-space-6: 24px;
+  --ctxa-space-8: 32px;
+  --ctxa-space-10: 40px;
+  --ctxa-space-12: 48px;
+
+  --ctxa-avatar-frame: var(--ctxa-line);
+  --ctxa-shadow-avatar: 0 8px 22px rgba(8, 10, 8, 0.22);
+  --ctxa-shadow-control: 0 10px 24px rgba(8, 10, 8, 0.34);
+  --ctxa-shadow-toast: 0 16px 36px rgba(8, 10, 8, 0.5);
+  --ctxa-shadow-card: 0 18px 38px rgba(8, 10, 8, 0.24);
+  --ctxa-shadow-card-soft: 0 12px 28px rgba(8, 10, 8, 0.2);
+  --ctxa-shadow-card-raised: 0 12px 28px rgba(8, 10, 8, 0.32);
+  --ctxa-shadow-stack-1: 0 10px 24px -4px rgba(8, 10, 8, 0.28);
+  --ctxa-shadow-stack-2: 0 8px 18px -4px rgba(8, 10, 8, 0.22);
+  --ctxa-shadow-nav: inset 0 1px 0 rgba(243, 244, 239, 0.08), inset 0 -1px 0 rgba(8, 10, 8, 0.34), 0 12px 32px rgba(8, 10, 8, 0.38);
+  --ctxa-shadow-nav-active: inset 0 1px 0 rgba(243, 244, 239, 0.1), 0 1px 8px rgba(8, 10, 8, 0.3);
+  --ctxa-shadow-primary-nav: 0 10px 28px rgba(8, 10, 8, 0.2), 0 2px 6px rgba(8, 10, 8, 0.14);
+  --ctxa-shadow-sheet: 0 -24px 60px rgba(8, 10, 8, 0.48);
+  --ctxa-shadow-stage: 0 28px 90px rgba(8, 10, 8, 0.48);
+  --ctxa-shadow-selector: 0 3px 10px rgba(8, 10, 8, 0.24);
+  --ctxa-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ctxa-motion-page-arrival-distance: 6px;
+  --ctxa-motion-page-arrival-duration: 600ms;
+  --ctxa-motion-page-arrival-stagger: 90ms;
+  --ctxa-motion-page-arrival-ease: ease;
+}
+
+.ctxa-theme-dark,
+:root[data-ctxa-theme='dark'] {
+  color-scheme: dark;
+}
+
+.ctxa-theme-light,
+:root[data-ctxa-theme='light'] {
+  color-scheme: light;
+  --ctxa-brand-secondary: var(--ctxa-accent);
+  --ctxa-canvas: #f1f2f0;
+  --ctxa-canvas-outside: #e3e6e2;
+  --ctxa-surface: #fbfcfa;
+  --ctxa-surface-accent: #eeebe3;
+  --ctxa-surface-muted: #e7eae7;
+  --ctxa-surface-strong: #d9ded9;
+  --ctxa-ink: #252825;
+  --ctxa-ink-secondary: #555a55;
+  --ctxa-ink-tertiary: #646a63;
+  --ctxa-line: #c9cec9;
+  --ctxa-line-strong: #a9b1aa;
+  --ctxa-accent: #8c6d28;
+  --ctxa-accent-strong: #695018;
+  --ctxa-positive: #397c5f;
+  --ctxa-negative: #a44c42;
+  --ctxa-favourite: var(--ctxa-accent);
+  --ctxa-favourite-glow: rgba(140, 109, 40, 0.55);
+  --ctxa-focus: var(--ctxa-accent-strong);
+  --ctxa-action: var(--ctxa-accent);
+  --ctxa-on-action: #ffffff;
+
+  --ctxa-nav-bg: var(--ctxa-surface);
+  --ctxa-nav-ink: var(--ctxa-ink);
+  --ctxa-nav-ink-muted: var(--ctxa-ink-tertiary);
+  --ctxa-nav-border: var(--ctxa-line);
+  --ctxa-nav-active: var(--ctxa-surface-muted);
+  --ctxa-nav-focus: var(--ctxa-focus);
+
+  --ctxa-header-ink: var(--ctxa-ink);
+  --ctxa-header-surface: rgba(241, 242, 240, 0.42);
+  --ctxa-sheet-veil: rgba(251, 252, 250, 0.42);
+  --ctxa-header-border: var(--ctxa-line);
+  --ctxa-primary-nav-surface: var(--ctxa-surface);
+  --ctxa-primary-nav-ink: var(--ctxa-ink);
+  --ctxa-primary-nav-ink-muted: var(--ctxa-ink-tertiary);
+  --ctxa-primary-nav-active: var(--ctxa-accent-strong);
+  --ctxa-primary-nav-focus: var(--ctxa-focus);
+  --ctxa-stage-border: var(--ctxa-line);
+  /* Warm paper in the brand-ivory family. */
+  --ctxa-buddy-stage: #efe9de;
+  --ctxa-buddy-stage-chip: var(--ctxa-surface);
+  --ctxa-buddy-arc: #24292e;
+
+  --ctxa-card-stack: #cdd2cd;
+  --ctxa-card-stack-1: #e7eae7;
+  --ctxa-card-stack-2: #d9ded9;
+  --ctxa-card-shade: rgba(37, 40, 37, 0.14);
+  --ctxa-highlight: rgba(140, 109, 40, 0.16);
+  --ctxa-scrim: rgba(24, 27, 24, 0.48);
+  --ctxa-toast-surface: #ffffff;
+  --ctxa-toast-ink: var(--ctxa-ink);
+  --ctxa-toast-line: rgba(37, 40, 37, 0.09);
+  --ctxa-toast-positive-line: #b8d0bf;
+  --ctxa-toast-positive: #306b50;
+  --ctxa-toast-negative-line: #dfc1b9;
+  --ctxa-toast-negative: #93473e;
+  --ctxa-shimmer: rgba(251, 252, 250, 0.7);
+
+  --ctxa-avatar-frame: var(--ctxa-line);
+  --ctxa-shadow-avatar: 0 8px 22px rgba(52, 55, 50, 0.1);
+  --ctxa-shadow-control: 0 10px 24px rgba(52, 55, 50, 0.14);
+  --ctxa-shadow-toast: 0 2px 6px rgba(37, 40, 37, 0.06), 0 14px 34px rgba(37, 40, 37, 0.16);
+  --ctxa-shadow-card: 0 18px 38px rgba(52, 55, 50, 0.12);
+  --ctxa-shadow-card-soft: 0 12px 28px rgba(52, 55, 50, 0.1);
+  --ctxa-shadow-card-raised: 0 12px 28px rgba(52, 55, 50, 0.16);
+  --ctxa-shadow-stack-1: 0 10px 22px -4px rgba(52, 55, 50, 0.1);
+  --ctxa-shadow-stack-2: 0 8px 16px -4px rgba(52, 55, 50, 0.08);
+  --ctxa-shadow-nav: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 12px 32px rgba(52, 55, 50, 0.16);
+  --ctxa-shadow-nav-active: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 8px rgba(52, 55, 50, 0.14);
+  --ctxa-shadow-primary-nav: 0 10px 28px rgba(52, 55, 50, 0.14), 0 2px 6px rgba(52, 55, 50, 0.08);
+  --ctxa-shadow-sheet: 0 -24px 60px rgba(52, 55, 50, 0.2);
+  --ctxa-shadow-stage: 0 28px 90px rgba(52, 55, 50, 0.22);
+  --ctxa-shadow-selector: 0 3px 10px rgba(52, 55, 50, 0.18);
+}

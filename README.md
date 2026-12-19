@@ -32,8 +32,8 @@ Contexta currently ships as a WeChat Mini Program. The H5 web build is maintaine
 Requirements: Node.js 22, pnpm 10.18.0 and [WeChat DevTools](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html).
 
 ```bash
-git clone https://github.com/Olsondy/contexta-client-public.git
-cd contexta-client-public
+git clone https://github.com/Olsondy/contexta-client.git
+cd contexta-client
 pnpm install
 cp .env.example .env.development.local
 ```

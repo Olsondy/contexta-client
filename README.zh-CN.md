@@ -32,8 +32,8 @@ Contexta 目前以微信小程序形式发布；H5 构建在本仓库中持续�
 环境要求：Node.js 22、pnpm 10.18.0 与[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
 
 ```bash
-git clone https://github.com/Olsondy/contexta-client-public.git
-cd contexta-client-public
+git clone https://github.com/Olsondy/contexta-client.git
+cd contexta-client
 pnpm install
 cp .env.example .env.development.local
 ```

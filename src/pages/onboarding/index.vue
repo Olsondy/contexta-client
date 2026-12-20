@@ -24,12 +24,12 @@ definePage({ layout: false, style: { navigationBarTitleText: '开始使用' } })
 
 const pageCanvasStyle = usePageCanvas()
 
-// First-run onboarding as a stack of cards (ADR 0025): daily goal, then meeting the buddy, then a
-// hand-off to the first wordbook choice. Answering a card folds it into a pill at the top and raises
-// the next one. The legacy goal can be skipped. With the goal-plan capability (ADR 0031), the
-// required questionnaire comes first. There is one free buddy (ADR 0040), so its card introduces it
-// with a single continue button instead of offering a choice.
-type Step = 0 | 1 | 2
+// First-run onboarding as a stack of cards (ADR 0025): daily goal, then one card that introduces the
+// buddy and hands over to the first wordbook choice (ADR 0047). Answering the goal card folds it into
+// a pill at the top and raises the next one. The legacy goal can be skipped. With the goal-plan
+// capability (ADR 0031), the required questionnaire comes first. There is one free buddy (ADR 0040),
+// so it is introduced rather than chosen.
+type Step = 0 | 1
 
 const account = useAccountStore()
 const { headerScrolled, updateHeaderScroll } = useAppHeaderScroll()
@@ -174,7 +174,7 @@ async function loadBuddies() {
   catch {
     // Meeting the buddy never blocks onboarding; continuing stays available.
     if (!meetBuddy.value)
-      buddiesError.value = '伙伴暂时无法加载，可以先继续，稍后在伙伴页查看。'
+      buddiesError.value = '伙伴暂时无法加载，稍后可以在伙伴页查看。'
   }
   finally {
     buddiesLoading.value = false
@@ -296,23 +296,6 @@ async function skipGoal() {
   }
 }
 
-/**
- * Claims the default buddy with an empty claim. A failure never blocks onboarding: the Server grants
- * the buddy the first time one is needed.
- */
-async function continueWithBuddy() {
-  if (busy.value)
-    return
-  busy.value = true
-  if (!buddies.getSnapshot().state?.currentBuddyId)
-    await buddies.claimFree().catch(() => null)
-  busy.value = false
-  step.value = 2
-  // The Server's grant decides the buddy; art for another one is loaded again.
-  if (meetBuddy.value && meetBundle.value?.buddyId !== meetBuddy.value.id)
-    void loadBuddies()
-}
-
 function openStudy() {
   const options = { url: '/pages/index' }
   // #ifdef MP-WEIXIN
@@ -323,10 +306,18 @@ function openStudy() {
   // #endif
 }
 
-function finish() {
+/**
+ * Claims the default buddy with an empty claim on the way out. A failure never blocks onboarding:
+ * the Server grants the buddy the first time one is needed.
+ */
+async function finish() {
   const accountId = account.currentAccount.value?.id
   if (busy.value)
     return
+  busy.value = true
+  if (!buddies.getSnapshot().state?.currentBuddyId)
+    await buddies.claimFree().catch(() => null)
+  busy.value = false
   if (accountId)
     markOnboardingSeen(accountId)
   if (nextAfterOnboarding.value === 'wordbooks') {
@@ -381,16 +372,6 @@ function cardPosition(index: Step): 'done' | 'current' | 'next' | 'last' {
           <view v-if="goalSet" class="i-hugeicons-tick-02 h-[14px] w-[14px] text-ctxa-accent-strong" aria-hidden="true" />
           <text aria-hidden="true">
             {{ targetsText || (goalSet ? `每天 ${goalDraft} 题` : '每日目标 · 稍后设置') }}
-          </text>
-        </view>
-        <view
-          v-if="step > 1 && meetBuddy"
-          class="onboarding-pill h-[32px] flex items-center gap-[6px] border border-ctxa-line rounded-ctxa-round border-solid bg-ctxa-surface px-ctxa-3 text-[13px] text-ctxa-ink font-700"
-          :aria-label="`伙伴 ${meetBuddy.name}`"
-        >
-          <view class="i-hugeicons-tick-02 h-[14px] w-[14px] text-ctxa-accent-strong" aria-hidden="true" />
-          <text aria-hidden="true">
-            {{ meetBuddy.name }}
           </text>
         </view>
       </view>
@@ -507,24 +488,24 @@ function cardPosition(index: Step): 'done' | 'current' | 'next' | 'last' {
           </view>
         </view>
 
-        <!-- 2. Meet the buddy (ADR 0040): no picker, one continue button. -->
+        <!-- 2. The buddy and the hand-off (ADR 0047): no picker, no summary; the goal stays in its pill. -->
         <view
-          class="onboarding-card"
+          class="onboarding-card items-center text-center"
           :class="`onboarding-card--${cardPosition(1)}`"
           role="group"
-          :aria-label="meetBuddy ? `认识 ${meetBuddy.name}` : '认识伙伴'"
+          aria-label="你的练习伙伴"
           :aria-hidden="cardPosition(1) === 'current' ? undefined : 'true'"
         >
-          <text v-if="!goalPlan" class="onboarding-rise text-[13px] text-ctxa-accent-strong font-700" style="--rise: 0">
+          <text v-if="!goalPlan" class="onboarding-rise self-start text-[13px] text-ctxa-accent-strong font-700" style="--rise: 0">
             2 / 2 · 伙伴
           </text>
-          <text class="onboarding-rise mt-ctxa-2 text-[24px] text-ctxa-ink font-700 leading-[1.4]" role="heading" aria-level="1" style="--rise: 1">
-            {{ meetBuddy ? `认识 ${meetBuddy.name}` : '认识伙伴' }}
+          <text class="onboarding-rise text-[24px] text-ctxa-ink font-700 leading-[1.4]" :class="{ 'mt-ctxa-2': !goalPlan }" role="heading" aria-level="1" style="--rise: 0">
+            你的练习伙伴
           </text>
-          <text class="onboarding-rise mt-ctxa-2 text-[14px] text-ctxa-ink-secondary leading-[1.6]" style="--rise: 2">
-            它会陪你一起练习，见证每次进步。
-          </text>
-          <view class="onboarding-rise mt-[18px] flex flex-1 flex-col items-center justify-center gap-ctxa-2" style="--rise: 3" :aria-busy="meetState === 'waiting' ? 'true' : undefined">
+          <view class="onboarding-rise flex flex-1 flex-col items-center justify-center gap-ctxa-2" style="--rise: 1" :aria-busy="meetState === 'waiting' ? 'true' : undefined">
+            <view v-if="step === 1 && meetState === 'ready'" class="onboarding-speech relative mb-ctxa-1 rounded-ctxa-sm bg-ctxa-surface-muted px-[14px] py-[10px] text-[16px] text-ctxa-ink font-700" role="status">
+              准备好了吗？我陪你。
+            </view>
             <view v-if="step === 1 && meetState === 'ready'" class="onboarding-arrive">
               <CtxaBuddyPeek
                 :bundle="meetBundle"
@@ -546,54 +527,8 @@ function cardPosition(index: Step): 'done' | 'current' | 'next' | 'last' {
           <text v-if="buddiesError" class="mt-ctxa-3 text-[13px] text-ctxa-ink-secondary leading-[1.45]" role="alert">
             {{ buddiesError }}
           </text>
-          <view class="onboarding-rise mt-auto flex flex-col gap-ctxa-1 pt-ctxa-4" style="--rise: 4">
-            <CtxaButton :disabled="busy" :loading="busy && step === 1" @click="continueWithBuddy">
-              继续
-            </CtxaButton>
-          </view>
-        </view>
-
-        <!-- 3. Ready -->
-        <view
-          class="onboarding-card items-center text-center"
-          :class="`onboarding-card--${cardPosition(2)}`"
-          role="group"
-          aria-label="准备开始"
-          :aria-hidden="cardPosition(2) === 'current' ? undefined : 'true'"
-        >
-          <view v-if="step === 2" class="onboarding-speech relative mt-ctxa-2 rounded-ctxa-sm bg-ctxa-surface-muted px-[14px] py-[10px] text-[16px] text-ctxa-ink font-700" role="status">
-            准备好了吗？我陪你。
-          </view>
-          <view class="onboarding-rise mt-[14px]" style="--rise: 1">
-            <CtxaBuddyPeek
-              v-if="step === 2 && meetState === 'ready'"
-              :bundle="meetBundle"
-              :size="184"
-              framed
-              :active="active"
-              :label="meetBuddy?.name"
-              @failed="meetFailed = true"
-            />
-            <view v-else class="h-[184px] w-[184px] flex items-center justify-center rounded-ctxa-md bg-ctxa-surface-muted">
-              <view class="i-hugeicons-image-02 h-[32px] w-[32px] text-ctxa-ink-tertiary" aria-hidden="true" />
-            </view>
-          </view>
-          <view class="onboarding-rise mt-[18px] w-full flex flex-col gap-ctxa-2" style="--rise: 2">
-            <view class="min-h-[44px] flex items-center justify-between rounded-ctxa-sm bg-ctxa-surface-muted px-[14px] text-[14px] text-ctxa-ink-secondary">
-              <text>每日目标</text>
-              <text class="text-[15px] text-ctxa-ink font-700">
-                {{ targetsText || (goalSet ? `每天 ${goalDraft} 题` : '未设置') }}
-              </text>
-            </view>
-            <view class="min-h-[44px] flex items-center justify-between rounded-ctxa-sm bg-ctxa-surface-muted px-[14px] text-[14px] text-ctxa-ink-secondary">
-              <text>伙伴</text>
-              <text class="text-[15px] text-ctxa-ink font-700">
-                {{ meetBuddy?.name ?? '稍后在伙伴页查看' }}
-              </text>
-            </view>
-          </view>
-          <view class="onboarding-rise mt-auto w-full flex flex-col gap-ctxa-1 pt-ctxa-4" style="--rise: 3">
-            <CtxaButton :disabled="busy" @click="finish">
+          <view class="onboarding-rise w-full flex flex-col gap-ctxa-1 pt-ctxa-4" style="--rise: 2">
+            <CtxaButton :disabled="busy" :loading="busy && step === 1" @click="finish">
               {{ nextAfterOnboarding === 'wordbooks' ? '去选词本' : '开始学习' }}
             </CtxaButton>
             <text v-if="nextAfterOnboarding === 'wordbooks'" class="min-h-[44px] flex items-center justify-center text-[14px] text-ctxa-ink-secondary">

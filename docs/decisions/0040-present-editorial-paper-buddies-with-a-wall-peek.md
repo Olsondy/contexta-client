@@ -4,6 +4,7 @@
 - 日期：2026-11-24
 - 依据：Server ADR 0100（Editorial Paper 重制全部伙伴，唯一免费伙伴为 Timi，素材包 `rigVersion: 2`）
 - 修订：[ADR 0024](0024-adopt-daily-practice-goals-and-companion-rewards.md)（伙伴视觉、动画基线、免费伙伴选择）、[ADR 0025](0025-show-per-question-xp-before-answering.md)（首次引导的伙伴步骤）
+- 后续修订：§6 的“认识 Timi”卡由 [ADR 0047](0047-merge-the-onboarding-buddy-card-into-the-hand-off.md) 并入引导最后一张卡
 
 ## 背景
 

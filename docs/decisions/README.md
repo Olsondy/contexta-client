@@ -5,6 +5,7 @@
 - 悬浮一级导航、答题操作栏原位切换、续做快捷入口或今日页 Bento 内容 → [悬浮导航与今日布局 ADR 0034](0034-adopt-floating-navigation-and-today-bento-layout.md)。
 - 每日目标、首次引导问答或今日页目标编辑 → [三项目标 ADR 0031](0031-set-three-part-daily-goals-through-two-question-onboarding.md)。
 - 练习时长、前台计时、心跳或旧区间队列迁移 → [ADR 0031](0031-set-three-part-daily-goals-through-two-question-onboarding.md)、[服务端计时接入 ADR 0033](0033-report-practice-presence-for-server-owned-timekeeping.md)。
+- 首次引导卡片叠、伙伴介绍与交接到首次词本页 → [ADR 0025](0025-show-per-question-xp-before-answering.md)、[引导合并伙伴卡 ADR 0047](0047-merge-the-onboarding-buddy-card-into-the-hand-off.md)。
 - 自定义头像上传 → [头像上传 ADR 0032](0032-let-learners-upload-a-wechat-avatar.md)。
 - 伙伴视觉、素材包解析、扒墙探头入场、待机与点击动作 → [伙伴扒墙探头 ADR 0040](0040-present-editorial-paper-buddies-with-a-wall-peek.md) 与 [ADR 0024](0024-adopt-daily-practice-goals-and-companion-rewards.md)。
 - 勋章目录、获得反馈或展示入口 → [勋章展示 ADR](0030-add-account-medal-gallery-and-award-celebrations.md)、[勋章参考图与通用提示词](https://github.com/Olsondy/contexta-server/blob/main/resources/badges/silver/README.md)。

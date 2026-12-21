@@ -28,6 +28,8 @@ page {
   font-size: 16px;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
+  /* Android WebView paints a translucent blue box over any tapped control; pressed states come from hover-class. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 button,

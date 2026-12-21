@@ -215,9 +215,8 @@ function showPendingReloginPrompt() {
   void wechatLogin.show()
 }
 
-const activeWordbookId = computed<WordbookId>(() => (
-  displayedProgressSummary.value?.activeWordbookId ?? displayedWordbooks.value[0]?.id ?? ''
-))
+// No fallback to the first wordbook: without a choice the card offers the library instead.
+const activeWordbookId = computed<WordbookId>(() => displayedProgressSummary.value?.activeWordbookId ?? '')
 const currentWordbook = computed(() => (
   displayedWordbooks.value.find(wordbook => wordbook.id === activeWordbookId.value)
   ?? null

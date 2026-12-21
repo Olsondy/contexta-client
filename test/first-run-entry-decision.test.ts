@@ -97,12 +97,12 @@ describe('app entry decision', () => {
     expect(state.navigate).not.toHaveBeenCalled()
   })
 
-  it('opens the first wordbook choice from the same decision', async () => {
+  it('lets the pages through without a wordbook once onboarding is done', async () => {
     readsReveal(decided('completed', null))
-    const { checkFirstRunEntry } = await load()
+    const { checkFirstRunEntry, isFirstRunDeciding } = await load()
     checkFirstRunEntry('a')
-    await vi.waitFor(() => expect(state.navigate).toHaveBeenCalledOnce())
-    expect(state.navigate.mock.calls[0][0].url).toBe('/pages/wordbooks/index?entry=first-run')
+    await vi.waitFor(() => expect(isFirstRunDeciding('a')).toBe(false))
+    expect(state.navigate).not.toHaveBeenCalled()
   })
 
   it('treats a failed or timed-out read as unknown: gate with retry, never the pages', async () => {

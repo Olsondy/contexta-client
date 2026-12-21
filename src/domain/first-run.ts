@@ -1,6 +1,7 @@
 // The single decision behind a new account's first steps (ADR 0025): onboarding (daily goal, then a
-// buddy) comes first, the first wordbook choice second, and an account that already learns is left
-// where it is. Every first-run trigger asks this one question, so they never race each other.
+// buddy) opens on its own; the first wordbook choice only follows onboarding as its hand-over. An
+// account that has handled onboarding is never sent anywhere again, even without a wordbook: the
+// learning page offers the choice instead, so the other pages stay usable.
 
 /**
  * Whether the account has a current wordbook. `empty` means the list was read and holds nothing to choose;
@@ -8,12 +9,10 @@
  */
 export type WordbookPresence = 'present' | 'missing' | 'empty' | 'unknown'
 
-export type FirstRunEntry = 'onboarding' | 'wordbooks' | 'none'
+export type FirstRunEntry = 'onboarding' | 'none'
 
-export function decideFirstRunEntry(state: { onboardingSeen: boolean, wordbook: WordbookPresence }): FirstRunEntry {
-  if (!state.onboardingSeen)
-    return 'onboarding'
-  return state.wordbook === 'missing' ? 'wordbooks' : 'none'
+export function decideFirstRunEntry(state: { onboardingSeen: boolean }): FirstRunEntry {
+  return state.onboardingSeen ? 'none' : 'onboarding'
 }
 
 /**

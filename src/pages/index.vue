@@ -116,6 +116,9 @@ const relatedVocabulary = computed(() => (
 const learningViewState = computed(() => {
   if (loginRequired.value)
     return 'login'
+  // Published wordbooks but none chosen yet: the page offers the choice instead of sending the learner away.
+  if (needsWordbookSelection(learningSnapshot.value))
+    return 'choose'
   if (currentWord.value)
     return 'content'
   if (learningError.value)
@@ -127,7 +130,7 @@ const learningViewState = computed(() => {
 // The drawer only exists over a word card. When there is none (signed out, nothing to learn, a failed
 // read), an open request is dropped at once, so the dock's button never shows "open" over nothing.
 watch([progressDrawerOpen, learningViewState], ([open, state]) => {
-  if (open && (state === 'login' || state === 'empty' || state === 'error'))
+  if (open && state !== 'content' && state !== 'loading')
     progressDrawerOpen.value = false
 }, { flush: 'sync' })
 // A failed read is still unknown, not a missing shortcut: the dock keeps the shortcut slot until a
@@ -136,7 +139,9 @@ watch([learningViewState, () => account.currentAccount.value?.id], ([state, acco
   wordCardEntryPending.value = accountId && (state === 'loading' || state === 'error') ? accountId : null
 }, { immediate: true, flush: 'sync' })
 // Empty and failed reads draw a line illustration across the title and fan areas (login keeps its card).
-const learningPlaceholderDrawn = computed(() => learningViewState.value === 'empty' || learningViewState.value === 'error')
+const learningPlaceholderDrawn = computed(() => (
+  learningViewState.value === 'empty' || learningViewState.value === 'error' || learningViewState.value === 'choose'
+))
 // The four page-motion layers stay mounted. Only their contents crossfade after a visible wait.
 const learningHandoff = ref(false)
 watch(learningViewState, (state, previous) => {
@@ -427,10 +432,6 @@ async function syncActiveWordbook(force = false) {
     }
 
     const storedWordbook = learningSnapshot.value.activeWordbookId
-    // The app entry decision (services/first-run-entry) opens the first wordbook choice.
-    if (needsWordbookSelection(learningSnapshot.value))
-      return
-
     if (!storedWordbook)
       return
     if (storedWordbook !== previousWordbookId) {
@@ -448,6 +449,10 @@ async function syncActiveWordbook(force = false) {
   })
 
   return learningLoadPromise
+}
+
+function openWordbookChoice() {
+  uni.navigateTo({ url: '/pages/wordbooks/index?from=learn' })
 }
 
 function ensureActiveWordbook() {
@@ -867,11 +872,16 @@ function continueEntry(entry: ResumeEntry) {
       >
         <CtxaEmptyIllustration shape="fan" :mark="learningViewState === 'error' ? 'offline' : 'none'" :width="placeholderDrawingWidth" />
         <text class="mt-ctxa-3 block text-[19px] text-ctxa-ink font-700 leading-[1.35]">
-          {{ learningViewState === 'error' ? '学习内容暂时未能加载' : '词本还在准备中' }}
+          {{ learningViewState === 'error' ? '学习内容暂时未能加载' : learningViewState === 'choose' ? '还没有选择词本' : '词本还在准备中' }}
         </text>
         <text v-if="learningViewState === 'empty'" class="mt-ctxa-2 block text-[16px] text-ctxa-ink-secondary leading-[1.55]">
           上架后会出现在这里
         </text>
+        <view v-else-if="learningViewState === 'choose'" class="mt-ctxa-4 w-[240px]">
+          <CtxaButton @click="openWordbookChoice">
+            选择词本
+          </CtxaButton>
+        </view>
         <view v-else class="mt-ctxa-4 w-[240px]">
           <CtxaButton variant="secondary" @click="syncActiveWordbook(true)">
             重新加载

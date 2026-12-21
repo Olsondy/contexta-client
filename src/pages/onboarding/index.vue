@@ -499,30 +499,33 @@ function cardPosition(index: Step): 'done' | 'current' | 'next' | 'last' {
           <text v-if="!goalPlan" class="onboarding-rise self-start text-[13px] text-ctxa-accent-strong font-700" style="--rise: 0">
             2 / 2 · 伙伴
           </text>
-          <text class="onboarding-rise text-[24px] text-ctxa-ink font-700 leading-[1.4]" :class="{ 'mt-ctxa-2': !goalPlan }" role="heading" aria-level="1" style="--rise: 0">
-            你的练习伙伴
-          </text>
-          <view class="onboarding-rise flex flex-1 flex-col items-center justify-center gap-ctxa-2" style="--rise: 1" :aria-busy="meetState === 'waiting' ? 'true' : undefined">
-            <view v-if="step === 1 && meetState === 'ready'" class="onboarding-speech relative mb-ctxa-1 rounded-ctxa-sm bg-ctxa-surface-muted px-[14px] py-[10px] text-[16px] text-ctxa-ink font-700" role="status">
-              准备好了吗？我陪你。
-            </view>
-            <view v-if="step === 1 && meetState === 'ready'" class="onboarding-arrive">
-              <CtxaBuddyPeek
-                :bundle="meetBundle"
-                :size="184"
-                framed
-                :active="active"
-                :label="meetBuddy?.name"
-                @failed="meetFailed = true"
-              />
-            </view>
-            <view v-else class="h-[184px] w-[184px] flex items-center justify-center rounded-ctxa-md bg-ctxa-surface-muted" aria-hidden="true">
-              <view v-if="meetState === 'failed'" class="i-hugeicons-image-02 h-[32px] w-[32px] text-ctxa-ink-tertiary" />
-            </view>
-            <text v-if="meetBuddy" class="onboarding-arrive text-[18px] text-ctxa-ink font-700">
-              {{ meetBuddy.name }}
+          <!-- The title and the buddy are centred together, so the title sits right above the window. -->
+          <view class="flex flex-1 flex-col items-center justify-center">
+            <text class="onboarding-rise text-[24px] text-ctxa-ink font-700 leading-[1.4]" role="heading" aria-level="1" style="--rise: 0">
+              你的练习伙伴
             </text>
-            <view v-else-if="meetState === 'waiting'" class="my-[3px] h-[19px] w-[72px] rounded-ctxa-xs bg-ctxa-surface-strong" aria-hidden="true" />
+            <view class="onboarding-rise mt-[20px] flex flex-col items-center gap-ctxa-2" style="--rise: 1" :aria-busy="meetState === 'waiting' ? 'true' : undefined">
+              <view v-if="step === 1 && meetState === 'ready'" class="onboarding-speech relative mb-ctxa-1 rounded-ctxa-sm bg-ctxa-surface-muted px-[14px] py-[10px] text-[16px] text-ctxa-ink font-700" role="status">
+                准备好了吗？我陪你。
+              </view>
+              <view v-if="step === 1 && meetState === 'ready'" class="onboarding-arrive">
+                <CtxaBuddyPeek
+                  :bundle="meetBundle"
+                  :size="184"
+                  framed
+                  :active="active"
+                  :label="meetBuddy?.name"
+                  @failed="meetFailed = true"
+                />
+              </view>
+              <view v-else class="h-[184px] w-[184px] flex items-center justify-center rounded-ctxa-md bg-ctxa-surface-muted" aria-hidden="true">
+                <view v-if="meetState === 'failed'" class="i-hugeicons-image-02 h-[32px] w-[32px] text-ctxa-ink-tertiary" />
+              </view>
+              <text v-if="meetBuddy" class="onboarding-arrive text-[18px] text-ctxa-ink font-700">
+                {{ meetBuddy.name }}
+              </text>
+              <view v-else-if="meetState === 'waiting'" class="my-[3px] h-[19px] w-[72px] rounded-ctxa-xs bg-ctxa-surface-strong" aria-hidden="true" />
+            </view>
           </view>
           <text v-if="buddiesError" class="mt-ctxa-3 text-[13px] text-ctxa-ink-secondary leading-[1.45]" role="alert">
             {{ buddiesError }}

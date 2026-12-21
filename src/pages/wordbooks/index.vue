@@ -5,12 +5,13 @@ import { usePageCanvas } from '@/composables/usePageCanvas'
 import { usePageEntranceMotion } from '@/composables/usePageEntranceMotion'
 import { useLearningData } from '@/data/learning'
 import { getAccountOperationMessage } from '@/domain/account'
-import { wordbookAccessBadge } from '@/domain/wordbook-access'
+import { isTrialOnly, wordbookAccessBadge } from '@/domain/wordbook-access'
 import {
   getWordbookDefinition,
 } from '@/domain/wordbooks'
 import { bootstrapApplication } from '@/services/application-bootstrap'
 import { showToast } from '@/services/toast'
+import { openWordbookUnlock, WORDBOOK_UNLOCK_ACTION } from '@/services/wordbook-unlock'
 import { useAccountStore } from '@/stores/account'
 
 definePage({ layout: false })
@@ -613,21 +614,36 @@ async function confirmWordbook() {
                 {{ selectedDescription }}
               </text>
 
-              <view class="mt-ctxa-2 min-h-[44px] flex items-center" aria-label="词本分页">
-                <view
-                  v-for="(wordbook, index) in wordbooks"
-                  :key="wordbook.id"
-                  class="wordbook-page-hitarea h-[44px] w-[44px] flex cursor-pointer items-center justify-start"
-                  role="button"
-                  tabindex="0"
-                  :aria-label="`查看${wordbook.title}`"
-                  :aria-pressed="selectedIndex === index"
-                  @tap="selectWordbook(index)"
-                >
+              <view class="mt-ctxa-2 min-h-[44px] flex items-center justify-between gap-ctxa-3">
+                <view class="min-w-0 flex items-center" aria-label="词本分页">
                   <view
-                    class="wordbook-page-mark h-[3px] rounded-ctxa-round transition-[width,background-color,transform] duration-300"
-                    :class="selectedIndex === index ? 'w-[22px] bg-ctxa-accent' : 'w-[10px] bg-ctxa-line-strong'"
-                  />
+                    v-for="(wordbook, index) in wordbooks"
+                    :key="wordbook.id"
+                    class="wordbook-page-hitarea h-[44px] w-[44px] flex cursor-pointer items-center justify-start"
+                    role="button"
+                    tabindex="0"
+                    :aria-label="`查看${wordbook.title}`"
+                    :aria-pressed="selectedIndex === index"
+                    @tap="selectWordbook(index)"
+                  >
+                    <view
+                      class="wordbook-page-mark h-[3px] rounded-ctxa-round transition-[width,background-color,transform] duration-300"
+                      :class="selectedIndex === index ? 'w-[22px] bg-ctxa-accent' : 'w-[10px] bg-ctxa-line-strong'"
+                    />
+                  </view>
+                </view>
+                <!-- A trial-only wordbook leads to its purchase page, like every other lock prompt (ADR 0043 §2). -->
+                <view
+                  v-if="isTrialOnly(selectedWordbook)"
+                  class="wordbook-unlock-link min-h-[44px] flex flex-none cursor-pointer items-center gap-[4px] text-[14px] text-ctxa-accent-strong font-700"
+                  role="link"
+                  tabindex="0"
+                  :aria-label="`${WORDBOOK_UNLOCK_ACTION}，${selectedWordbook.title}`"
+                  hover-class="wordbook-unlock-link--pressed"
+                  @tap="openWordbookUnlock(selectedWordbook.id)"
+                >
+                  <view class="i-ph-lock-simple h-[15px] w-[15px]" aria-hidden="true" />
+                  <text>{{ WORDBOOK_UNLOCK_ACTION }}</text>
                 </view>
               </view>
 
@@ -654,6 +670,10 @@ async function confirmWordbook() {
 </template>
 
 <style scoped>
+.wordbook-unlock-link--pressed {
+  opacity: 0.6;
+}
+
 .wordbook-cover__access {
   background: rgba(16, 14, 30, 0.62);
   color: #fff;

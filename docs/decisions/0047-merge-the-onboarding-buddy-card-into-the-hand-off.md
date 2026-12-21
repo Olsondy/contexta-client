@@ -1,6 +1,6 @@
 # ADR 0047：首次引导把认识伙伴并入最后一张卡
 
-- 状态：已接受（用户 2026-12-20 确认原型组合）；已实现，未完成微信真机验收
+- 状态：已接受（用户 2026-12-20 确认原型组合）；已实现；2026-12-21 微信 Android 真机验收通过（含点按无蓝色高亮、标题紧邻伙伴窗口）
 - 日期：2026-12-20
 - 修订：[ADR 0040](0040-present-editorial-paper-buddies-with-a-wall-peek.md) §6（“认识 Timi”卡）、[ADR 0025](0025-show-per-question-xp-before-answering.md)（引导最后一张卡列出目标与伙伴）
 - 原型：[profile/onboarding-buddy-step](https://github.com/Olsondy/contexta-resources/blob/main/assets/client/prototypes/profile/onboarding-buddy-step/index.html)

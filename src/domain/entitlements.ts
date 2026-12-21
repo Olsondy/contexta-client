@@ -121,3 +121,9 @@ export function describeMembership(entitlements: readonly WordbookEntitlement[],
     term: entitlementTerm(latest),
   }
 }
+
+/** `2028年3月20日到期`: a renewal of `durationDays` extends the chain from its current end, as the Server grants it. */
+export function renewalTerm(membership: Pick<MembershipStatus, 'expiresAt'>, durationDays: number): string {
+  const end = Date.parse(membership.expiresAt)
+  return Number.isNaN(end) ? '' : entitlementTerm({ expiresAt: new Date(end + durationDays * 86_400_000).toISOString() })
+}

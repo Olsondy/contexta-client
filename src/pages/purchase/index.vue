@@ -9,7 +9,7 @@ import { useLearningSnapshot } from '@/composables/useLearningSnapshot'
 import { useLoginEntry } from '@/composables/useLoginEntry'
 import { usePageCanvas } from '@/composables/usePageCanvas'
 import { useLearningData } from '@/data/learning'
-import { describeMembership, entitlementName, entitlementTerm } from '@/domain/entitlements'
+import { describeMembership, entitlementName, entitlementTerm, renewalTerm } from '@/domain/entitlements'
 import { describePriceSwitch, describePurchaseOptions, describeWordbookAccess, formatPrice, monthlyPrice, StoreError } from '@/domain/store'
 import { bootstrapApplication } from '@/services/application-bootstrap'
 import { showToast } from '@/services/toast'
@@ -124,7 +124,8 @@ const grantedTerm = computed(() => {
 function planTerm(product: StoreProduct): string {
   if (product.kind === 'wordbook')
     return wordbook.value?.vocabularyTotal ? `永久 · 全部 ${wordbook.value.vocabularyTotal} 个词` : '永久'
-  return `${product.durationDays ?? (product.kind === 'yearly' ? 365 : 90)} 天`
+  const days = product.durationDays ?? (product.kind === 'yearly' ? 365 : 90)
+  return membership.value ? `${days} 天 · 续费后${renewalTerm(membership.value, days)}` : `${days} 天`
 }
 
 function priceSwitch(product: StoreProduct): string | null {

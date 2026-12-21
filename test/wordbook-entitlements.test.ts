@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { HttpRequestError } from '../src/api/request'
 import { createRemoteLearningRepository, LEARNING_API_PATHS } from '../src/data/learning'
-import { describeEntitlements, describeMembership, formatRedemptionCode, RedemptionError } from '../src/domain/entitlements'
+import { describeEntitlements, describeMembership, formatRedemptionCode, RedemptionError, renewalTerm } from '../src/domain/entitlements'
 import { describeWordbookDetail } from '../src/domain/wordbook-detail'
 
 interface ContractFixture {
@@ -178,6 +178,13 @@ describe('entitlement presentation', () => {
     // A renewal that has not started yet is not a membership on its own.
     expect(describeMembership([renewal], now)).toBeNull()
     expect(describeMembership([{ entitlementId: 'book', scope: { type: 'wordbook', wordbookId: 'w', wordbookTitle: '职场英语' }, startsAt: '2026-12-01T00:00:00.000Z', expiresAt: null, durationDays: null, source: 'purchase' }], now)).toBeNull()
+  })
+
+  it('dates a renewal from the end of the current membership chain', () => {
+    // The Server extends the furthest expiry by whole days, so a yearly member buying a quarter keeps one membership.
+    expect(renewalTerm({ expiresAt: '2027-12-21T04:00:00.000Z' }, 90)).toBe('2028年3月20日到期')
+    expect(renewalTerm({ expiresAt: '2027-12-21T04:00:00.000Z' }, 365)).toBe('2028年12月20日到期')
+    expect(renewalTerm({ expiresAt: '' }, 90)).toBe('')
   })
 
   it('formats a code as it is typed', () => {

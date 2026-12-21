@@ -1,8 +1,7 @@
-import type { WordbookPresence } from '@/domain/first-run'
 import type { GoalPlan } from '@/domain/goal-plan'
 import { ref } from 'vue'
 import { useLearningData } from '@/data/learning'
-import { decideFirstRunEntry, wordbookPresence } from '@/domain/first-run'
+import { decideFirstRunEntry } from '@/domain/first-run'
 import { bootstrapApplication, isLearningSourceBound } from '@/services/application-bootstrap'
 import { afterBrandIntro, isBrandIntroPending } from '@/services/brand-intro'
 import { useAccountStore } from '@/stores/account'
@@ -18,8 +17,8 @@ export interface FirstRunEntryHost {
 }
 
 /**
- * Opens a new account's first steps (ADR 0025): onboarding first, then the first wordbook choice.
- * A single in-flight guard keeps it from opening two pages at once.
+ * Opens a new account's first steps (ADR 0025): onboarding, which hands over to the first wordbook
+ * choice itself. A single in-flight guard keeps it from opening two pages at once.
  *
  * In legacy mode onboarding opens once per account. It counts as seen after the learner has handled it
  * (finished or left the page); within one app process it is never reopened, so leaving without
@@ -67,26 +66,19 @@ export function createFirstRunEntry(host: FirstRunEntryHost) {
       onboardingOnScreen = false
       onboardingOpenedThisProcess.delete(accountId)
     },
-    /** Returns true when a first-run page is opening (or already opening) for this account. */
-    openIfNeeded(accountId: string, wordbook: WordbookPresence, goalState?: GoalPlan['onboarding'], onFailure?: () => void): boolean {
+    /** Returns true when onboarding is opening (or already on screen) for this account. */
+    openIfNeeded(accountId: string, goalState?: GoalPlan['onboarding'], onFailure?: () => void): boolean {
       if (opening || onboardingOnScreen)
         return true
       const onboardingSeen = goalState === 'required' ? false : goalState ? true : onboardingOpenedThisProcess.has(accountId) || hasSeen(accountId)
-      const entry = decideFirstRunEntry({ onboardingSeen, wordbook })
-      if (entry === 'none')
+      if (decideFirstRunEntry({ onboardingSeen }) === 'none')
         return false
-      if (entry === 'onboarding') {
-        onboardingOpenedThisProcess.add(accountId)
-        onboardingOnScreen = true
-        navigate(ONBOARDING_URL, () => {
-          onboardingOnScreen = false
-          onboardingOpenedThisProcess.delete(accountId)
-        }, onFailure)
-      }
-      else {
-        // Keeps navigation history so the wordbook page itself decides what "back" means.
-        navigate(FIRST_WORDBOOK_URL, () => {}, onFailure)
-      }
+      onboardingOpenedThisProcess.add(accountId)
+      onboardingOnScreen = true
+      navigate(ONBOARDING_URL, () => {
+        onboardingOnScreen = false
+        onboardingOpenedThisProcess.delete(accountId)
+      }, onFailure)
       return true
     },
   }
@@ -109,8 +101,9 @@ export const leaveGoalOnboardingIncomplete = firstRunEntry.leaveIncomplete
 /*
  * The app entry decision. Only the primary-page shell asks (checkFirstRunEntry), when the session is
  * confirmed and whenever a primary page shows. After sign-in it reads the goal plan and the wordbook
- * list together, then opens onboarding, the first wordbook choice, or nothing. Until then the primary
- * pages stay behind the loading gate, so they never appear first and get replaced.
+ * list together (onboarding hands over on the wordbook list it finds), then opens onboarding or
+ * nothing. Until then the primary pages stay behind the loading gate, so they never appear first and
+ * get replaced.
  *
  *   unknown --read--> decided --(none)--> pages shown
  *      |                  \--(open)--> gate held until a primary page shows again
@@ -172,7 +165,7 @@ function decide(accountId: string) {
   }
   const snapshot = useLearningData().getSnapshot()
   // The gate is set first, since a failed navigation may report synchronously.
-  const opening = firstRunEntry.openIfNeeded(accountId, wordbookPresence(snapshot), snapshot.goalPlan?.onboarding, () => release(accountId))
+  const opening = firstRunEntry.openIfNeeded(accountId, snapshot.goalPlan?.onboarding, () => release(accountId))
   if (!opening)
     release(accountId)
 }

@@ -137,10 +137,10 @@ function animateCompletedCount(target: number, delay = 0, start = displayedCompl
 }
 
 onLoad((query) => {
-  // The first wordbook choice (entry=first-run) has nowhere to go back to: choosing leads straight
-  // into learning. Opened from 我的 it stays a settings page with a way back.
+  // The first wordbook choice (entry=first-run) follows onboarding. Choosing leads straight into
+  // learning, and going back is allowed: the learning page offers the choice again.
   firstRunEntry.value = query?.entry === 'first-run'
-  hasReturnRoute.value = query?.from === 'profile' || query?.from === 'challenge'
+  hasReturnRoute.value = firstRunEntry.value || query?.from === 'profile' || query?.from === 'challenge' || query?.from === 'learn'
   requestedWordbookId = typeof query?.wordbook === 'string' ? decodeURIComponent(query.wordbook) : null
   const mode = query?.mode
   if (mode === 'loading' || mode === 'error' || mode === 'empty')
@@ -392,7 +392,7 @@ async function confirmWordbook() {
   <!-- #ifdef MP-WEIXIN -->
   <page-meta :page-style="pageCanvasStyle" />
   <!-- #endif -->
-  <CtxaAppShell header :back="!firstRunEntry && (loginRequired || activeWordbookId !== null || hasReturnRoute)" :header-scrolled="headerScrolled">
+  <CtxaAppShell header :back="loginRequired || activeWordbookId !== null || hasReturnRoute" :header-scrolled="headerScrolled">
     <view
       class="min-h-0 flex flex-1 flex-col px-ctxa-4 pb-[calc(var(--ctxa-space-4)+env(safe-area-inset-bottom))]"
       data-page-motion

@@ -2,30 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { decideAfterOnboarding, decideFirstRunEntry, wordbookPresence } from '@/domain/first-run'
 
 describe('first-run entry', () => {
-  it('sends a new account to onboarding before anything else', () => {
-    expect(decideFirstRunEntry({ onboardingSeen: false, wordbook: 'missing' })).toBe('onboarding')
-    expect(decideFirstRunEntry({ onboardingSeen: false, wordbook: 'unknown' })).toBe('onboarding')
+  it('sends an account that has not handled onboarding there first', () => {
+    expect(decideFirstRunEntry({ onboardingSeen: false })).toBe('onboarding')
   })
 
-  it('sends an account that has seen onboarding but has no wordbook to the first wordbook choice', () => {
-    expect(decideFirstRunEntry({ onboardingSeen: true, wordbook: 'missing' })).toBe('wordbooks')
-  })
-
-  it('leaves an account that already learns where it is', () => {
-    expect(decideFirstRunEntry({ onboardingSeen: true, wordbook: 'present' })).toBe('none')
-  })
-
-  it('still shows onboarding once to an account that already has a wordbook', () => {
-    expect(decideFirstRunEntry({ onboardingSeen: false, wordbook: 'present' })).toBe('onboarding')
-  })
-
-  it('waits for the wordbook list before choosing the wordbook page', () => {
-    expect(decideFirstRunEntry({ onboardingSeen: true, wordbook: 'unknown' })).toBe('none')
-  })
-
-  it('sends nowhere when no wordbook is published', () => {
-    expect(decideFirstRunEntry({ onboardingSeen: true, wordbook: 'empty' })).toBe('none')
-    expect(decideFirstRunEntry({ onboardingSeen: false, wordbook: 'empty' })).toBe('onboarding')
+  it('never sends an account that has handled onboarding anywhere, with or without a wordbook', () => {
+    expect(decideFirstRunEntry({ onboardingSeen: true })).toBe('none')
   })
 })
 

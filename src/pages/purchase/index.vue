@@ -188,13 +188,13 @@ async function pay() {
       return
     }
     if (result === 'unavailable') {
-      showToast('这个商品暂时无法购买')
+      showToast('这个商品暂时无法购买', 'error')
       attempt = null
       void load()
       return
     }
     if (result === 'failed') {
-      showToast('支付没有完成，请稍后再试')
+      showToast('支付没有完成，请稍后再试', 'error')
       return
     }
     attempt = null
@@ -203,11 +203,14 @@ async function pay() {
   catch (error) {
     if (error instanceof StoreError) {
       attempt = null
-      showToast(error.reason === 'pending_order' ? '上一笔支付还在确认' : '这个商品暂时无法购买')
+      if (error.reason === 'pending_order')
+        showToast('上一笔支付还在确认')
+      else
+        showToast('这个商品暂时无法购买', 'error')
       void load()
     }
     else {
-      showToast('暂时无法购买，请检查网络后重试')
+      showToast('暂时无法购买，请检查网络后重试', 'error')
     }
   }
   finally {
@@ -232,7 +235,7 @@ async function confirm(orderId: string) {
         return
       }
       if (order?.status === 'failed' || order?.status === 'closed') {
-        showToast('支付没有完成，请稍后再试')
+        showToast('支付没有完成，请稍后再试', 'error')
         return
       }
       await new Promise(resolve => setTimeout(resolve, CONFIRM_INTERVAL_MS))

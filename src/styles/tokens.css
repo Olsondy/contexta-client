@@ -82,15 +82,15 @@ page,
   --ctxa-card-shade: rgba(10, 12, 10, 0.34);
   --ctxa-highlight: rgba(212, 181, 114, 0.24);
   --ctxa-scrim: rgba(10, 12, 10, 0.66);
-  /* Toasts float over choices and cards, so they sit a step above every page surface with a hairline edge.
-     The lifted surface needs its own brighter green / red to keep 4.5:1. */
-  --ctxa-toast-surface: #454a45;
-  --ctxa-toast-ink: var(--ctxa-ink);
-  --ctxa-toast-line: rgba(243, 244, 239, 0.14);
-  --ctxa-toast-positive-line: #5f8a6f;
-  --ctxa-toast-positive: #9adcbd;
-  --ctxa-toast-negative-line: #9a6c62;
-  --ctxa-toast-negative: #f2b9ae;
+  /* Toasts take the opposite theme's surface so they never blend into the page or the cards beneath.
+     Each theme keeps green / red that hold 4.5:1 on its own toast surface. */
+  --ctxa-toast-surface: #f3f4ef;
+  --ctxa-toast-ink: #252825;
+  --ctxa-toast-line: rgba(37, 40, 37, 0.09);
+  --ctxa-toast-positive-line: #b8d0bf;
+  --ctxa-toast-positive: #306b50;
+  --ctxa-toast-negative-line: #dfc1b9;
+  --ctxa-toast-negative: #93473e;
   --ctxa-shimmer: rgba(243, 244, 239, 0.16);
 
   --ctxa-radius-xs: 8px;
@@ -190,19 +190,19 @@ page,
   --ctxa-card-shade: rgba(37, 40, 37, 0.14);
   --ctxa-highlight: rgba(140, 109, 40, 0.16);
   --ctxa-scrim: rgba(24, 27, 24, 0.48);
-  --ctxa-toast-surface: #ffffff;
-  --ctxa-toast-ink: var(--ctxa-ink);
-  --ctxa-toast-line: rgba(37, 40, 37, 0.09);
-  --ctxa-toast-positive-line: #b8d0bf;
-  --ctxa-toast-positive: #306b50;
-  --ctxa-toast-negative-line: #dfc1b9;
-  --ctxa-toast-negative: #93473e;
+  --ctxa-toast-surface: #2e312e;
+  --ctxa-toast-ink: #f3f4ef;
+  --ctxa-toast-line: rgba(243, 244, 239, 0.14);
+  --ctxa-toast-positive-line: #5f8a6f;
+  --ctxa-toast-positive: #9adcbd;
+  --ctxa-toast-negative-line: #9a6c62;
+  --ctxa-toast-negative: #f2b9ae;
   --ctxa-shimmer: rgba(251, 252, 250, 0.7);
 
   --ctxa-avatar-frame: var(--ctxa-line);
   --ctxa-shadow-avatar: 0 8px 22px rgba(52, 55, 50, 0.1);
   --ctxa-shadow-control: 0 10px 24px rgba(52, 55, 50, 0.14);
-  --ctxa-shadow-toast: 0 2px 6px rgba(37, 40, 37, 0.06), 0 14px 34px rgba(37, 40, 37, 0.16);
+  --ctxa-shadow-toast: 0 2px 6px rgba(37, 40, 37, 0.12), 0 14px 34px rgba(37, 40, 37, 0.24);
   --ctxa-shadow-card: 0 18px 38px rgba(52, 55, 50, 0.12);
   --ctxa-shadow-card-soft: 0 12px 28px rgba(52, 55, 50, 0.1);
   --ctxa-shadow-card-raised: 0 12px 28px rgba(52, 55, 50, 0.16);

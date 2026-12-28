@@ -5,6 +5,7 @@ import ts from 'typescript'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref, watch } from 'vue'
 import { progressDrawerCount, progressDrawerOpen, progressDrawerRequested } from '../src/composables/progressDrawer'
+import { useWordEntryProgress } from '../src/composables/useWordEntryProgress'
 import { wordCardEntry, wordCardEntryPending, wordCardEntryUrl } from '../src/composables/wordCardEntry'
 import { getTrackLearningPriority } from '../src/domain/learning-content'
 import { groupResumeEntries } from '../src/domain/resume'
@@ -101,7 +102,8 @@ function setup(options: { empty?: boolean, phase?: 'prepared' | 'enter' | 'idle'
     ...wordbookAccess,
     openWordbookUnlock,
     WORDBOOK_UNLOCK_ACTION: '使用兑换码',
-    useCardReadingLike: () => ({ bind: vi.fn(), toggle: vi.fn(), status: ref('idle'), visible: ref(false), count: ref(null), likedByMe: ref(false), disabled: ref(false) }),
+    useWordEntryProgress,
+    useWordReadingLike: () => ({ likeState: ref(null), previewLike: () => null, toggleLike: vi.fn() }),
     useAppHeaderScroll: () => ({ headerScrolled: ref(false), updateHeaderScroll: vi.fn() }),
     usePageBlurTransition: () => ({ motionAllowed: false, motionClasses: ref(['ctxa-motion-idle']), phase: motionPhase }),
     usePageCanvas: () => ref('background-color: #f1f2f0;'),

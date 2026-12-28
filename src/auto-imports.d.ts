@@ -339,6 +339,8 @@ declare global {
   const useWindowFocus: typeof import('@vueuse/core')['useWindowFocus']
   const useWindowScroll: typeof import('@vueuse/core')['useWindowScroll']
   const useWindowSize: typeof import('@vueuse/core')['useWindowSize']
+  const useWordEntryProgress: typeof import('./composables/useWordEntryProgress')['useWordEntryProgress']
+  const useWordReadingLike: typeof import('./composables/useWordReadingLike')['useWordReadingLike']
   const watch: typeof import('vue')['watch']
   const watchArray: typeof import('@vueuse/core')['watchArray']
   const watchAtMost: typeof import('@vueuse/core')['watchAtMost']
@@ -376,6 +378,9 @@ declare global {
   // @ts-ignore
   export type { TodayProgressValue } from './composables/useTodayProgressGrowth'
   import('./composables/useTodayProgressGrowth')
+  // @ts-ignore
+  export type { UseWordEntryProgressOptions } from './composables/useWordEntryProgress'
+  import('./composables/useWordEntryProgress')
   // @ts-ignore
   export type { WordCardEntry } from './composables/wordCardEntry'
   import('./composables/wordCardEntry')
@@ -725,6 +730,8 @@ declare module 'vue' {
     readonly useWindowFocus: UnwrapRef<typeof import('@vueuse/core')['useWindowFocus']>
     readonly useWindowScroll: UnwrapRef<typeof import('@vueuse/core')['useWindowScroll']>
     readonly useWindowSize: UnwrapRef<typeof import('@vueuse/core')['useWindowSize']>
+    readonly useWordEntryProgress: UnwrapRef<typeof import('./composables/useWordEntryProgress')['useWordEntryProgress']>
+    readonly useWordReadingLike: UnwrapRef<typeof import('./composables/useWordReadingLike')['useWordReadingLike']>
     readonly watch: UnwrapRef<typeof import('vue')['watch']>
     readonly watchArray: UnwrapRef<typeof import('@vueuse/core')['watchArray']>
     readonly watchAtMost: UnwrapRef<typeof import('@vueuse/core')['watchAtMost']>

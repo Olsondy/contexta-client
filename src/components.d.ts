@@ -36,6 +36,7 @@ declare module 'vue' {
     CtxaGoalPlanSheet: typeof import('./components/ctxa/GoalPlanSheet.vue')['default']
     CtxaGoalQuestionnaire: typeof import('./components/ctxa/GoalQuestionnaire.vue')['default']
     CtxaGoalRing: typeof import('./components/ctxa/GoalRing.vue')['default']
+    CtxaLearningPrioritySheet: typeof import('./components/ctxa/LearningPrioritySheet.vue')['default']
     CtxaPracticeDialog: typeof import('./components/ctxa/PracticeDialog.vue')['default']
     CtxaPracticeHeader: typeof import('./components/ctxa/PracticeHeader.vue')['default']
     CtxaProgress: typeof import('./components/ctxa/Progress.vue')['default']

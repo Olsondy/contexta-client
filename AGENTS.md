@@ -73,7 +73,7 @@ Contexta｜语境自修是面向多种学习用途词本的移动端英语语境
 - 架构、数据源、账户、启动或持久化 → [前端架构](docs/architecture/frontend.md)、[账户与同步 ADR 0006](docs/decisions/0006-adopt-platform-accounts-and-backend-sync.md)
 - API、认证、QQ / 微信账户边界、手机号或同步 → [API 契约锁定说明](docs/architecture/api-contract-placeholder.md)、[ADR 0016](docs/decisions/0016-separate-mvp-wechat-and-qq-accounts.md)、[ADR 0017](docs/decisions/0017-defer-h5-launch-and-reject-cross-account-phone-binding.md)、[静默登录 ADR 0039](docs/decisions/0039-sign-in-silently-before-privacy-consent.md)（ADR 0008 仅作已取代的历史参考）
 - UI、组件、主题、字体、动效或可访问性 → [DESIGN.md](DESIGN.md)、[UI 设计规范](docs/design/UI_DESIGN.md)、[UI 工程规则](docs/design/ENGINEERING_RULES.md)；新增页面或异步区域还须遵守[异步加载标准](docs/design/UI_DESIGN.md#异步页面与资源加载标准)
-- 新做 UI 原型或查找既有原型 → [原型索引](https://github.com/Olsondy/contexta-resources/blob/main/assets/client/prototypes/README.md)。新原型和索引更新在私有 `contexta-resources` 仓库的 `assets/client/prototypes/` 提交，Client 工单记录资源链接。Logo 探索资产只在用户明确要求时阅读
+- 新做 UI 原型或查找既有原型 → [原型索引](https://github.com/Olsondy/contexta-resources/blob/main/assets/client/prototypes/README.md)。新原型和索引更新在私有 `contexta-resources` 仓库的 `assets/client/prototypes/` 提交，Client 工单记录资源链接。动手前先读该仓库根目录的 `AGENTS.md`：同步并核对正式版的令牌与共享组件，不以旧原型为样式依据。Logo 探索资产只在用户明确要求时阅读
 - 其他具体功能（导航、每日目标、伙伴、勋章、词组浏览、付费词本、分享挑战、协议同意等）→ 先在 [决策记录索引](docs/decisions/README.md) 按主题找到对应 ADR
 
 ## Agent skills

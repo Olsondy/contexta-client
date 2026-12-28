@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import type { WordFanCard, WordFanFrame } from '@/components/ctxa/WordFan.vue'
-import type { WordCardProgress } from '@/data/learning/models'
 import type { ResumeEntry } from '@/domain/resume'
 import type { WordbookId } from '@/domain/wordbooks'
 import { progressDrawerCount, progressDrawerOpen, progressDrawerRequested } from '@/composables/progressDrawer'
 import { useAppHeaderScroll } from '@/composables/useAppHeaderScroll'
 import { useAudioPlayback } from '@/composables/useAudioPlayback'
-import { useCardReadingLike } from '@/composables/useCardReadingLike'
 import { useLearningSnapshot } from '@/composables/useLearningSnapshot'
 import { useLoginEntry } from '@/composables/useLoginEntry'
 import { usePageBlurTransition } from '@/composables/usePageBlurTransition'
 import { usePageCanvas } from '@/composables/usePageCanvas'
+import { useWordEntryProgress } from '@/composables/useWordEntryProgress'
+import { useWordReadingLike } from '@/composables/useWordReadingLike'
 import { wordCardEntry, wordCardEntryPending, wordCardEntryUrl } from '@/composables/wordCardEntry'
 import { useLearningData } from '@/data/learning'
 import { getAccountOperationMessage } from '@/domain/account'
 import { getTrackLearningPriority } from '@/domain/learning-content'
-import { learningPriorityLevels, learningPriorityMeta, learningPrioritySheetSubtitle, learningPrioritySheetTitle } from '@/domain/learning-priority'
 import { groupResumeEntries } from '@/domain/resume'
 import { getWordCardActionLabel } from '@/domain/word-card'
 import { groupOfIndex, groupRange, randomOtherGroupIndex, restoreWordIndex, stepGroupIndex, stepWordIndex, wordIdentity } from '@/domain/word-group'
@@ -165,66 +164,19 @@ watch(overviewReady, (ready) => {
 const fanWaiting = computed(() => learningViewState.value === 'loading')
 const fanRendered = computed(() => Boolean(currentWord.value) || fanWaiting.value || (learningHandoff.value && learningPlaceholderDrawn.value))
 watch(() => [currentWord.value?.releaseItemId, currentWord.value?.word, currentWord.value?.availability, activeWordbookId.value], () => audio.stop(), { flush: 'sync' })
-const currentWordProgress = ref<WordCardProgress | null>(null)
-const wordProgressLoading = ref(false)
-let wordProgressRequest = 0
-let wordProgressKey = ''
-// Progress already read while the home is on screen, per account and word content. Swiping back to a word
-// shows its known action at once and refreshes quietly. Cleared on hide: practice changes it.
-const progressCache = new Map<string, WordCardProgress>()
-function progressKey(accountId: string | undefined, track: { wordbookId: string, releaseId?: string, releaseItemId?: string, word: string, availability?: string }) {
-  return JSON.stringify([accountId, track.wordbookId, track.releaseId, track.releaseItemId, track.word, track.availability])
-}
-watch(
-  [
-    () => pageVisible.value && learningSnapshot.value.ready && !loginRequired.value,
-    () => account.currentAccount.value?.id,
-    activeWordbookId,
-    () => currentWord.value?.releaseId,
-    () => currentWord.value?.releaseItemId,
-    () => currentWord.value?.word,
-    () => currentWord.value?.availability,
-  ],
-  async ([ready, accountId, wordbookId, releaseId, releaseItemId, word, availability]) => {
-    const request = ++wordProgressRequest
-    const key = JSON.stringify([accountId, wordbookId, releaseId, releaseItemId, word, availability])
-    // onHide runs before the outgoing page finishes its navigation animation. Invalidate pending
-    // reads, but keep the last rendered state unless the account or displayed content has changed.
-    if (!pageVisible.value && key === wordProgressKey)
-      return
-    // Refresh the same card in place; only a different owner/content loses its confirmed label.
-    if (key !== wordProgressKey || loginRequired.value)
-      currentWordProgress.value = progressCache.get(key) ?? null
-    wordProgressKey = key
-    wordProgressLoading.value = false
-    if (!ready || !accountId || !wordbookId || !word || availability === 'revoked')
-      return
-    // A known action stays usable while it refreshes; only an unknown one waits.
-    wordProgressLoading.value = !progressCache.has(key)
-    try {
-      // Existing cards can fetch progress alongside the wordbook refresh, after account binding.
-      await bootstrapApplication()
-      if (request !== wordProgressRequest)
-        return
-      const progress = await learning.getWordCardProgress({ wordbookId, word })
-      // An unknown result (null) is never remembered as a confirmed action.
-      if (pageVisible.value && progress)
-        progressCache.set(key, progress)
-      if (request === wordProgressRequest)
-        currentWordProgress.value = progress
-    }
-    catch {
-      // Unknown progress must not be presented as a confirmed new word.
-      if (request === wordProgressRequest)
-        currentWordProgress.value = null
-    }
-    finally {
-      if (request === wordProgressRequest)
-        wordProgressLoading.value = false
-    }
-  },
-  { immediate: true },
-)
+const detailOpen = ref(false)
+const previousWord = computed(() => (words.value.length > 1 ? words.value[stepWordIndex(currentIndex.value, -1, words.value.length)] : null))
+const nextWord = computed(() => (words.value.length > 1 ? words.value[stepWordIndex(currentIndex.value, 1, words.value.length)] : null))
+const wordEntry = useWordEntryProgress({
+  accountId: () => account.currentAccount.value?.id,
+  track: () => currentWord.value,
+  neighbours: () => detailOpen.value ? [previousWord.value, nextWord.value] : [],
+  visible: () => pageVisible.value,
+  ready: () => learningSnapshot.value.ready && !loginRequired.value,
+  prepare: () => bootstrapApplication(),
+  load: key => learning.getWordCardProgress(key),
+})
+const { progress: currentWordProgress, loading: wordProgressLoading } = wordEntry
 const entryLoading = computed(() => currentWord.value?.availability !== 'revoked' && (learningLoading.value || wordProgressLoading.value))
 const bookmarkedWords = computed(() => new Set(learningSnapshot.value.bookmarks.map(bookmark => bookmark.word)))
 const saved = computed(() => Boolean(currentWord.value && bookmarkedWords.value.has(currentWord.value.word)))
@@ -309,12 +261,9 @@ watch(currentWord, (track) => {
 /* ---------- An opened word ---------- */
 const fan = ref<{ cardFrame: (index: number) => Promise<WordFanFrame | null> } | null>(null)
 const wordbookTitle = ref<{ compactBottom: () => number } | null>(null)
-const detailOpen = ref(false)
 const detailFrame = ref<WordFanFrame | null>(null)
 const detailNudge = ref(0)
 const openedFanIndex = computed(() => (detailRendered.value ? currentIndex.value - groupBounds.value[0] : null))
-const previousWord = computed(() => (words.value.length > 1 ? words.value[stepWordIndex(currentIndex.value, -1, words.value.length)] : null))
-const nextWord = computed(() => (words.value.length > 1 ? words.value[stepWordIndex(currentIndex.value, 1, words.value.length)] : null))
 // One more on each side waits off screen, so the next neighbour slides in rather than popping in.
 const previousWord2 = computed(() => (words.value.length > 1 ? words.value[(currentIndex.value - 2 + words.value.length * 2) % words.value.length] : null))
 const nextWord2 = computed(() => (words.value.length > 1 ? words.value[(currentIndex.value + 2) % words.value.length] : null))
@@ -322,29 +271,6 @@ const currentPriorityLevel = computed(() => (
   currentWord.value ? getTrackLearningPriority(currentWord.value, currentWordbook.value?.exam) ?? null : null
 ))
 let nudgeTimer: ReturnType<typeof setTimeout> | undefined
-
-// The cards beside an opened word read their progress ahead, so a swipe lands on a ready action.
-const prefetching = new Set<string>()
-watch([detailOpen, previousWord, nextWord], ([open]) => {
-  const accountId = account.currentAccount.value?.id
-  if (!open || !accountId || !pageVisible.value || loginRequired.value)
-    return
-  for (const track of [previousWord.value, nextWord.value]) {
-    if (!track || track.availability === 'revoked')
-      continue
-    const key = progressKey(accountId, track)
-    if (progressCache.has(key) || prefetching.has(key))
-      continue
-    prefetching.add(key)
-    learning.getWordCardProgress({ wordbookId: track.wordbookId, word: track.word })
-      .then((progress) => {
-        if (progress && pageVisible.value && account.currentAccount.value?.id === accountId)
-          progressCache.set(key, progress)
-      })
-      .catch(() => {})
-      .finally(() => prefetching.delete(key))
-  }
-})
 
 // When the last card tap happened, so the same tap reaching the home does not fold the drawer.
 let lastCardTap = 0
@@ -491,7 +417,7 @@ onShow(() => {
 })
 onHide(() => {
   pageVisible.value = false
-  progressCache.clear()
+  wordEntry.forget()
   progressDrawerOpen.value = false
 })
 
@@ -504,55 +430,7 @@ watch(detailOpen, () => {
   audio.stop()
 })
 
-// Client ADR 0037: the like belongs to the word on screen; revoked content cannot be liked.
-const readingLike = useCardReadingLike({
-  load: reading => learning.getCardReadingLike(reading),
-  save: input => learning.setCardReadingLike(input),
-  onSaveFailed: () => showToast('点赞未保存，请稍后重试', 'error'),
-})
-watch(
-  () => {
-    const word = currentWord.value
-    return word && word.availability !== 'revoked'
-      ? `${account.currentAccount.value?.id ?? ''}\n${word.word}\n${word.releaseItemId ?? ''}`
-      : null
-  },
-  () => {
-    const word = currentWord.value
-    void readingLike.bind(word && word.availability !== 'revoked'
-      ? { word: word.word, releaseItemId: word.releaseItemId }
-      : null)
-  },
-  { immediate: true },
-)
-// The like stays put while swiping: each word's last known count and own like are remembered on this
-// page, previews show them, and the live card shows them until its fresh read arrives (only the number
-// moves). Taps are ignored while loading by the like state itself, so nothing is dimmed meanwhile.
-const likeCache = new Map<string, { count: number | null, liked: boolean }>()
-function likeKey(track: { word: string, releaseItemId?: string }) {
-  return `${account.currentAccount.value?.id ?? ''}\n${track.releaseItemId ?? track.word}`
-}
-watch([readingLike.status, readingLike.count, readingLike.likedByMe], ([status, count, liked]) => {
-  const track = currentWord.value
-  if (track && status === 'ready')
-    likeCache.set(likeKey(track), { count, liked })
-})
-const likeState = computed(() => {
-  const known = currentWord.value ? likeCache.get(likeKey(currentWord.value)) : undefined
-  const loading = readingLike.status.value === 'loading'
-  return {
-    visible: readingLike.visible.value,
-    count: loading ? known?.count ?? null : readingLike.count.value,
-    liked: loading ? known?.liked ?? false : readingLike.likedByMe.value,
-    disabled: false,
-  }
-})
-function previewLike(track: { word: string, releaseItemId?: string, availability?: string }) {
-  if (track.availability === 'revoked')
-    return null
-  const known = likeCache.get(likeKey(track))
-  return { visible: true, count: known?.count ?? null, liked: known?.liked ?? false, disabled: false }
-}
+const { likeState, previewLike, toggleLike } = useWordReadingLike(() => currentWord.value)
 const audioState = computed(() => ({ id: audio.state.id, status: audio.state.status }))
 
 watch([currentWord, examButtonLabel, entryLoading, () => account.currentAccount.value?.id], () => {
@@ -576,7 +454,7 @@ watch(() => currentWord.value?.word, () => {
 })
 
 onUnmounted(() => {
-  wordProgressRequest++
+  wordEntry.cancel()
   if (countupTimer)
     clearTimeout(countupTimer)
   if (nudgeTimer)
@@ -962,7 +840,7 @@ function continueEntry(entry: ResumeEntry) {
           @priority="priorityHelpOpen = true"
           @related="relatedSheetOpen = true"
           @play="audio.play"
-          @like="readingLike.toggle()"
+          @like="toggleLike"
         />
       </template>
       <template #action>
@@ -1015,40 +893,7 @@ function continueEntry(entry: ResumeEntry) {
       </template>
     </CtxaWordDetail>
 
-    <CtxaBottomSheet
-      :open="priorityHelpOpen"
-      :title="learningPrioritySheetTitle"
-      :subtitle="learningPrioritySheetSubtitle"
-      @close="priorityHelpOpen = false"
-    >
-      <view class="mb-ctxa-2 mt-ctxa-1">
-        <view
-          v-for="level in learningPriorityLevels"
-          :key="level"
-          class="min-h-[44px] flex items-center gap-ctxa-3"
-        >
-          <view
-            class="priority-meter w-[42px] flex flex-none items-center gap-[3px]"
-            :class="`priority-meter--${level}`"
-            aria-hidden="true"
-          >
-            <view
-              v-for="segment in 3"
-              :key="`${level}-${segment}`"
-              class="priority-meter__segment h-[4px] w-[12px] rounded-ctxa-round bg-ctxa-line-strong"
-              :class="{ 'priority-meter__segment--active': segment <= learningPriorityMeta[level].activeSegments }"
-              :style="{ '--priority-segment': segment }"
-            />
-          </view>
-          <text class="text-[15px] text-ctxa-ink font-700">
-            {{ learningPriorityMeta[level].label }}
-          </text>
-          <text class="ml-auto text-right text-[13px] text-ctxa-ink-secondary">
-            {{ learningPriorityMeta[level].description }}
-          </text>
-        </view>
-      </view>
-    </CtxaBottomSheet>
+    <CtxaLearningPrioritySheet :open="priorityHelpOpen" @close="priorityHelpOpen = false" />
     <CtxaRelatedVocabularySheet
       v-if="currentWord"
       :open="relatedSheetOpen && relatedVocabulary.length > 0"
@@ -1105,39 +950,13 @@ function continueEntry(entry: ResumeEntry) {
   }
 }
 
-.priority-meter__segment--active {
-  transform-origin: left center;
-  animation: priority-segment-enter 420ms var(--ctxa-ease) both;
-  animation-delay: calc((var(--priority-segment) - 1) * 70ms);
-}
-
-.priority-meter--low .priority-meter__segment--active {
-  background: var(--ctxa-ink-tertiary);
-}
-
-.priority-meter--medium .priority-meter__segment--active {
-  background: var(--ctxa-accent);
-}
-
-.priority-meter--high .priority-meter__segment--active {
-  background: var(--ctxa-accent-strong);
-}
-
-@keyframes priority-segment-enter {
-  from {
-    opacity: 0.28;
-    transform: scaleX(0.2);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .learning-fan__lift,
   .learning-hint__lift {
     transition: none;
   }
 
-  .learning-content--reveal,
-  .priority-meter__segment--active {
+  .learning-content--reveal {
     animation: none;
   }
 

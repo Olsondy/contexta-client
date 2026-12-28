@@ -7,10 +7,12 @@ import { useLearningSnapshot } from '@/composables/useLearningSnapshot'
 import { useLoginEntry } from '@/composables/useLoginEntry'
 import { usePageBlurTransition } from '@/composables/usePageBlurTransition'
 import { usePageCanvas } from '@/composables/usePageCanvas'
+import { TODAY_GROWTH_DELAY_MS, useTodayProgressGrowth } from '@/composables/useTodayProgressGrowth'
 import { formatLocalDate, useLearningData } from '@/data/learning'
 import { goalPlanRows } from '@/domain/goal-plan'
 import { describeTodayCards, describeTodayGoal, describeTodayPlanGoal, describeTodayWordbooks, formatTodayDate, TODAY_ARC_SEGMENTS } from '@/domain/today'
 import { bootstrapApplication } from '@/services/application-bootstrap'
+import { showToast } from '@/services/toast'
 import { useAccountStore } from '@/stores/account'
 
 // 今日 (ADR 0028): today's practice against the daily goal, and the one place the goal is set.
@@ -45,6 +47,11 @@ const progressResource = useAccountResource(resourceOwner, async () => {
   await bootstrapApplication()
   return learning.loadProgress()
 })
+const resumeResource = useAccountResource(resourceOwner, async () => {
+  await bootstrapApplication()
+  const wordbookId = (await learning.loadProgress()).activeWordbookId
+  return wordbookId ? learning.getResumeTarget(wordbookId) : null
+})
 // Snapshot updates from target editors and accepted training events remain authoritative.
 const goalPlan = computed(() => planResource.ready.value && !loginRequired.value ? learningSnapshot.value.goalPlan : null)
 const growth = computed(() => growthResource.ready.value && !loginRequired.value
@@ -69,14 +76,26 @@ const goalDetails = computed(() => goalPlan.value?.targets && goalPlan.value.ena
 const goal = computed(() => planGoal.value ?? (legacyGoalReady.value && growth.value ? describeTodayGoal(growth.value.daily) : null))
 const goalFailed = computed(() => !goal.value && !goalWaiting.value)
 const dateLabel = computed(() => formatTodayDate(goalPlan.value?.date || growth.value?.daily.date || ''))
+const { motionClasses, leave, motionAllowed } = usePageBlurTransition('today', () => (
+  account.sessionConfirmation.value !== 'checking' && account.sessionConfirmation.value !== 'unavailable'
+))
+const { lit, grownFrom, displayed } = useTodayProgressGrowth(() => goal.value
+  ? {
+      key: `${account.currentAccount.value?.id ?? ''}:${goalPlan.value?.date || growth.value?.daily.date || ''}`,
+      segments: goal.value.litSegments,
+      metric: goal.value.caption,
+      value: /^\d+$/.test(goal.value.valueText) ? goal.value.handled : null,
+    }
+  : null, { motionAllowed })
 // Segments fan from -110deg to 110deg; the tone only varies the lit colour, never carries meaning.
 const ARC_TONES = [1, 0.72, 0.86, 0.64, 0.92]
 const segments = computed(() => Array.from({ length: TODAY_ARC_SEGMENTS }, (_, index) => ({
   index,
-  lit: index < (goal.value?.litSegments ?? 0),
+  lit: index < lit.value,
+  growing: index >= grownFrom.value && index < lit.value,
   style: {
     'transform': `rotate(${-110 + index * 22}deg) translateY(-122px)`,
-    '--today-arc-index': String(index),
+    '--today-arc-delay': `${TODAY_GROWTH_DELAY_MS + Math.max(0, index - grownFrom.value) * 55}ms`,
     '--today-arc-tone': String(goal.value?.state === 'reached' ? 1 : ARC_TONES[index % ARC_TONES.length]),
   },
 })))
@@ -88,14 +107,31 @@ const questionCard = computed(() => cards.value.find(card => card.key === 'quest
 const wordbookRows = computed(() => (
   todaySummary.value ? describeTodayWordbooks(todaySummary.value, learningSnapshot.value.wordbooks) : null
 ))
-const { motionClasses, leave } = usePageBlurTransition('today', () => (
-  account.sessionConfirmation.value !== 'checking' && account.sessionConfirmation.value !== 'unavailable'
-))
+// The practice entry exists only on a day without practice; an unfinished group is continued directly.
+const resumeTarget = computed(() => {
+  const target = resumeResource.value.value
+  return target?.wordbookId === learningSnapshot.value.activeWordbookId ? target : null
+})
+const practiceText = computed(() => resumeTarget.value ? `继续练 ${resumeTarget.value.word}` : '去练习')
 const { headerScrolled, updateHeaderScroll } = useAppHeaderScroll()
 onPageScroll(({ scrollTop }) => updateHeaderScroll(scrollTop))
 
 function openGoalQuestionnaire() {
   leave(onFailure => uni.navigateTo({ url: '/pages/onboarding/index', fail: onFailure }))
+}
+
+function startPractice() {
+  const target = resumeTarget.value
+  leave((onFailure) => {
+    const fail = () => {
+      onFailure()
+      showToast('暂时无法进入练习，请重试', 'error')
+    }
+    if (target)
+      uni.navigateTo({ url: `/pages/session/index?word=${encodeURIComponent(target.word)}&wordbook=${encodeURIComponent(target.wordbookId)}`, fail })
+    else
+      uni.switchTab({ url: '/pages/index', fail })
+  })
 }
 
 watch(() => account.currentAccount.value?.id, () => {
@@ -125,7 +161,11 @@ async function syncToday() {
     dayRevision.value++
   }
   void progressResource.load()
-  await Promise.all([planResource.load(), growthResource.load(), summaryResource.load()])
+  await Promise.all([
+    planResource.load(),
+    growthResource.load(),
+    summaryResource.load().then(() => todaySummary.value?.wordbooks.length === 0 ? resumeResource.load() : undefined),
+  ])
 }
 
 watch(resourceOwner, () => {
@@ -166,8 +206,8 @@ onShow(() => void syncToday())
         </view>
         <view v-else class="today-arc relative h-[216px]" :aria-label="loginRequired ? '登录后查看每日目标' : goal?.label ?? (goalWaiting ? '每日目标加载中' : '每日目标暂不可用')">
           <template v-if="loginRequired || !goalFailed">
-            <view :key="goal?.litSegments" aria-hidden="true">
-              <view v-for="segment in segments" :key="segment.index" class="today-arc__segment absolute" :class="{ 'today-arc__segment--lit': segment.lit }" :style="segment.style" />
+            <view aria-hidden="true">
+              <view v-for="segment in segments" :key="segment.index" class="today-arc__segment absolute" :class="{ 'today-arc__segment--lit': segment.lit, 'today-arc__segment--growing': segment.growing }" :style="segment.style" />
             </view>
             <view class="absolute left-0 right-0 top-[96px] flex flex-col items-center gap-ctxa-1">
               <template v-if="goal">
@@ -176,7 +216,7 @@ onShow(() => void syncToday())
                 </text>
                 <view class="ctxa-content-reveal flex items-baseline gap-[6px] tabular-nums">
                   <text class="text-ctxa-ink font-700 leading-none tracking-[-0.03em]" :class="goalPlan?.targets && goal.goal === null ? 'text-[32px]' : 'text-[48px]'">
-                    {{ goal.valueText }}
+                    {{ displayed ?? goal.valueText }}
                   </text>
                   <text v-if="goal.goal !== null" class="text-[18px] text-ctxa-ink-secondary">
                     / {{ goal.goal }} {{ goal.unit }}
@@ -299,6 +339,14 @@ onShow(() => void syncToday())
           <text class="block text-[14px] text-ctxa-ink-secondary leading-[1.55]">
             今天还没有练习。做完第一题，这里就会出现。
           </text>
+          <view class="mt-[14px]">
+            <CtxaButton @click="startPractice">
+              <text class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+                {{ practiceText }}
+              </text>
+              <view class="i-hugeicons-arrow-right-01 h-[18px] w-[18px] flex-none" aria-hidden="true" />
+            </CtxaButton>
+          </view>
         </view>
         <view v-else class="ctxa-content-reveal rounded-ctxa-lg bg-ctxa-surface px-ctxa-4">
           <view
@@ -375,7 +423,10 @@ onShow(() => void syncToday())
 .today-arc__segment--lit {
   background: var(--ctxa-accent);
   opacity: var(--today-arc-tone);
-  animation: today-arc-lit 320ms var(--ctxa-ease) calc(var(--today-arc-index) * 55ms) both;
+}
+
+.today-arc__segment--growing {
+  animation: today-arc-lit 320ms var(--ctxa-ease) var(--today-arc-delay) both;
 }
 
 .today-entry {
@@ -404,7 +455,7 @@ onShow(() => void syncToday())
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .today-arc__segment--lit {
+  .today-arc__segment--growing {
     animation: none;
   }
 }

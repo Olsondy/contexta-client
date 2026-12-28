@@ -1,5 +1,6 @@
 import type { LearningDataSnapshot, LearningGrowthSummary, TodaySummary } from '@/data/learning'
 import type { GoalPlan } from '@/domain/goal-plan'
+import type { ResumeTarget } from '@/domain/resume'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
@@ -30,9 +31,11 @@ const summary: TodaySummary = { date: plan.date, handledQuestionCount: 2, xpGran
 function setup(initial: Partial<LearningDataSnapshot> = {}) {
   const scope = effectScope()
   cleanup.push(() => scope.stop())
-  const snapshot = ref({ goalPlan: null, goalPlanReady: false, growth: null, growthReady: false, wordbooks: [], ...initial } as unknown as LearningDataSnapshot)
+  const snapshot = ref({ goalPlan: null, goalPlanReady: false, growth: null, growthReady: false, wordbooks: [], activeWordbookId: 'toefl', ...initial } as unknown as LearningDataSnapshot)
   const account = { currentAccount: ref({ id: 'first' }), isAuthenticated: ref(true), privacyRequired: ref(false), sessionConfirmation: ref('confirmed') }
   const openLegacy = vi.fn()
+  const navigateTo = vi.fn()
+  const switchTab = vi.fn()
   const openPlan = vi.fn()
   const learning = {
     loadGoalPlan: vi.fn(async () => {
@@ -44,9 +47,10 @@ function setup(initial: Partial<LearningDataSnapshot> = {}) {
       return snapshot.value
     }),
     loadProgress: vi.fn(async () => snapshot.value),
+    getResumeTarget: vi.fn(async (): Promise<ResumeTarget | null> => null),
     getTodaySummary: vi.fn<() => Promise<TodaySummary | null>>(async () => summary),
   }
-  const api = scope.run(() => runInNewContext(`${compiled}\n({syncToday, retryGoal, editGoal, goal, goalWaiting, goalFailed, summaryWaiting, summaryResource, growthResource, planResource, todaySummary, dayRevision})`, {
+  const api = scope.run(() => runInNewContext(`${compiled}\n({syncToday, retryGoal, editGoal, goal, goalWaiting, goalFailed, summaryWaiting, summaryResource, growthResource, planResource, todaySummary, dayRevision, practiceText, startPractice})`, {
     ...today,
     ref,
     computed,
@@ -54,6 +58,10 @@ function setup(initial: Partial<LearningDataSnapshot> = {}) {
     useAccountResource,
     formatLocalDate,
     goalPlanRows,
+    TODAY_GROWTH_DELAY_MS: 200,
+    useTodayProgressGrowth: () => ({ lit: ref(0), grownFrom: ref(0), displayed: ref(null) }),
+    uni: { navigateTo, switchTab },
+    showToast: () => {},
     definePage: () => {},
     onLoad: () => {},
     onShow: () => {},
@@ -65,11 +73,11 @@ function setup(initial: Partial<LearningDataSnapshot> = {}) {
     usePageCanvas: () => ref('background-color: #f1f2f0;'),
     useDailyGoalEditor: () => ({ reset() {}, openEditor: openLegacy }),
     useGoalPlanEditor: () => ({ reset() {}, show: openPlan }),
-    usePageBlurTransition: () => ({ motionClasses: ref([]), leave() {} }),
+    usePageBlurTransition: () => ({ motionClasses: ref([]), leave: (go: (fail: () => void) => void) => go(() => {}), motionAllowed: true }),
     useAppHeaderScroll: () => ({}),
     bootstrapApplication: async () => {},
   }))!
-  return { api, learning, snapshot, account, openLegacy, openPlan }
+  return { api, learning, snapshot, account, openLegacy, openPlan, navigateTo, switchTab }
 }
 async function settle() {
   for (let i = 0; i < 12; i++) await nextTick()
@@ -179,6 +187,28 @@ describe('today loading orchestration', () => {
     api.dayRevision.value++
     expect(api.summaryWaiting.value).toBe(true)
     expect(api.goal.value).toBeNull()
+  })
+
+  it('leads to the home on a day without practice, or continues the unfinished group', async () => {
+    const { api, learning, navigateTo, switchTab } = setup()
+    await api.syncToday()
+    expect(api.practiceText.value).toBe('去练习')
+    api.startPractice()
+    expect(switchTab.mock.calls[0][0].url).toBe('/pages/index')
+
+    learning.getResumeTarget.mockResolvedValueOnce({ wordbookId: 'toefl', word: 'prized', questionNumber: 3, questionTotal: 5 })
+    await api.syncToday()
+    expect(api.practiceText.value).toBe('继续练 prized')
+    api.startPractice()
+    expect(navigateTo.mock.calls[0][0].url).toBe('/pages/session/index?word=prized&wordbook=toefl')
+  })
+
+  it('does not offer an unfinished group of another wordbook', async () => {
+    const { api, learning, snapshot } = setup()
+    learning.getResumeTarget.mockResolvedValueOnce({ wordbookId: 'toefl', word: 'prized', questionNumber: 3, questionTotal: 5 })
+    await api.syncToday()
+    snapshot.value = { ...snapshot.value, activeWordbookId: 'ielts' }
+    expect(api.practiceText.value).toBe('去练习')
   })
 
   it('clears old account facts and ignores its late summary', async () => {

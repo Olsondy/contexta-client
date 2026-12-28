@@ -679,14 +679,16 @@ export function createRemoteLearningRepository(
     listBookmarks: refreshBookmarks,
 
     async setBookmark(input) {
-      const track = await findTrack(input.wordbookId, input.word)
-      if (!track.wordId)
+      // A saved word that went back behind the trial has no track, but its bookmark still belongs to the learner.
+      const { wordId } = lockedCache.find(item => item.wordbookId === input.wordbookId && item.word === input.word)
+        ?? await findTrack(input.wordbookId, input.word)
+      if (!wordId)
         throw new Error('Bookmark requires a stable wordId')
       if (input.bookmarked) {
         const body: ServerOperationBody<'setMyBookmark'> = { contextWordbookId: input.wordbookId }
         await transport.request<ServerOperationResponse<'setMyBookmark'>>({
           method: 'PUT',
-          path: LEARNING_API_PATHS.bookmark(track.wordId),
+          path: LEARNING_API_PATHS.bookmark(wordId),
           headers: { 'Idempotency-Key': createId() },
           body,
         })
@@ -694,7 +696,7 @@ export function createRemoteLearningRepository(
       else {
         await transport.request<ServerOperationResponse<'removeMyBookmark'>>({
           method: 'DELETE',
-          path: LEARNING_API_PATHS.bookmark(track.wordId),
+          path: LEARNING_API_PATHS.bookmark(wordId),
           headers: { 'Idempotency-Key': createId() },
         })
       }

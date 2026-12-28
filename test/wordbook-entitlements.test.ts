@@ -129,6 +129,8 @@ describe('wordbook entitlements over the locked contract', () => {
             wordbookId: paid.wordbookId,
           } as Response
         }
+        if (request.path === LEARNING_API_PATHS.bookmarks)
+          return { items: [] } as Response
         fetched.push(request.path)
         if (request.path === LEARNING_API_PATHS.releaseItem('refused-item'))
           throw httpError('training-session-wordbook-access-required')
@@ -138,6 +140,9 @@ describe('wordbook entitlements over the locked contract', () => {
     const tracks = await repository.listWordTracks(paid.wordbookId)
     expect(tracks.map(track => track.word)).toEqual(['trial'])
     expect(fetched).not.toContain(LEARNING_API_PATHS.releaseItem('paid-item'))
+    // A saved word that is locked again can still be removed from the saved list.
+    await repository.setBookmark({ wordbookId: paid.wordbookId, word: 'paid', bookmarked: false, changedAt: '2026-12-29T00:00:00.000Z' })
+    expect(fetched).toContain(LEARNING_API_PATHS.bookmark('paid-word'))
     const locked = repository.listLockedWords!(paid.wordbookId)
     expect(locked.map(word => word.word)).toEqual(['refused', 'paid'])
     expect(locked[1].senses.length).toBe(releaseItem.senses.length)

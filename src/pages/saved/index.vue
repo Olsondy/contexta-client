@@ -1,14 +1,25 @@
 <script setup lang="ts">
+import type { WordFanFrame } from '@/components/ctxa/WordFan.vue'
 import type { LearningDataSnapshot } from '@/data/learning'
+import type { LearningWordTrack } from '@/domain/learning-content'
 import type { WordbookId } from '@/domain/wordbooks'
 import { useAppHeaderScroll } from '@/composables/useAppHeaderScroll'
+import { useAudioPlayback } from '@/composables/useAudioPlayback'
 import { useLearningSnapshot } from '@/composables/useLearningSnapshot'
 import { useLoginEntry } from '@/composables/useLoginEntry'
 import { usePageBlurTransition } from '@/composables/usePageBlurTransition'
 import { usePageCanvas } from '@/composables/usePageCanvas'
+import { useWordEntryProgress } from '@/composables/useWordEntryProgress'
+import { useWordReadingLike } from '@/composables/useWordReadingLike'
+import { wordCardEntryUrl } from '@/composables/wordCardEntry'
 import { useLearningData } from '@/data/learning'
+import { getAccountOperationMessage } from '@/domain/account'
+import { getTrackLearningPriority } from '@/domain/learning-content'
+import { getWordCardActionLabel } from '@/domain/word-card'
+import { stepWordIndex } from '@/domain/word-group'
 import { isLockedWord } from '@/domain/wordbook-access'
 import { bootstrapApplication } from '@/services/application-bootstrap'
+import { showToast } from '@/services/toast'
 import { openWordbookUnlock } from '@/services/wordbook-unlock'
 import { useAccountStore } from '@/stores/account'
 
@@ -135,8 +146,58 @@ function groupSavedTracks(
   }))
 }
 
+/* ---------- Saving and removing on this visit ---------- */
+type Bookmark = LearningDataSnapshot['bookmarks'][number]
+// A word whose heart was tapped keeps its original row until the learner leaves the page, so a mistaken
+// tap is undone by tapping the same heart again; a word saved again also stays where it was.
+const touchedBookmarks = ref<Record<string, Bookmark>>({})
+// What the learner asked for while the request is on its way.
+const pendingSaved = ref<Record<string, boolean>>({})
+const listedBookmarks = computed(() => [
+  ...learningSnapshot.value.bookmarks.filter(bookmark => !touchedBookmarks.value[bookmark.word]),
+  ...Object.values(touchedBookmarks.value),
+])
+const savedWords = computed(() => new Set(learningSnapshot.value.bookmarks.map(bookmark => bookmark.word)))
+function isSaved(word: string) {
+  return pendingSaved.value[word] ?? savedWords.value.has(word)
+}
+// One at a time: each reply carries the whole list, so an older reply must not land after a newer one.
+let saveQueue: Promise<void> = Promise.resolve()
+
+function toggleSaved(word: string, wordbookId: WordbookId, announce = false) {
+  if (word in pendingSaved.value)
+    return saveQueue
+  const version = generation
+  const next = !isSaved(word)
+  const original = listedBookmarks.value.find(bookmark => bookmark.word === word)
+  if (original)
+    touchedBookmarks.value = { ...touchedBookmarks.value, [word]: original }
+  pendingSaved.value = { ...pendingSaved.value, [word]: next }
+  saveQueue = saveQueue.then(async () => {
+    if (version !== generation)
+      return
+    try {
+      await learning.toggleBookmark({ wordbookId, word })
+      if (announce && version === generation)
+        showToast(next ? '已恢复收藏' : '已取消收藏')
+    }
+    catch (error) {
+      if (version === generation)
+        showToast(getAccountOperationMessage(error, '收藏未保存，请稍后重试。'), 'error')
+    }
+    finally {
+      if (version === generation) {
+        const { [word]: _done, ...rest } = pendingSaved.value
+        pendingSaved.value = rest
+      }
+    }
+  })
+  return saveQueue
+}
+
 const savedGroups = computed(() => {
   let order = 1
+  let row = 0
   const entries: SavedWordEntry[] = [
     ...learningSnapshot.value.wordTracks.map(track => ({
       wordbookId: track.wordbookId,
@@ -148,14 +209,14 @@ const savedGroups = computed(() => {
     // Saved words stay listed after an entitlement ends, with a lock (Client ADR 0043 §2).
     ...learningSnapshot.value.lockedWords.map(word => ({ ...word, locked: true })),
   ]
-  return groupSavedTracks(learningSnapshot.value.bookmarks, entries).map(group => ({
+  return groupSavedTracks(listedBookmarks.value, entries).map(group => ({
     ...group,
     motionIndex: Math.min(order++, 7),
-    items: group.items.map(item => ({ ...item, motionIndex: Math.min(order++, 7) })),
+    items: group.items.map(item => ({ ...item, rowId: `saved-row-${row++}`, motionIndex: Math.min(order++, 7) })),
   }))
 })
 const hasUnrenderableBookmarks = computed(() => {
-  const uniqueWords = new Set(learningSnapshot.value.bookmarks.map(bookmark => bookmark.word))
+  const uniqueWords = new Set(listedBookmarks.value.map(bookmark => bookmark.word))
   const renderedCount = savedGroups.value.reduce((count, group) => count + group.items.length, 0)
   return renderedCount < uniqueWords.size
 })
@@ -164,7 +225,7 @@ const savedViewState = computed(() => {
     return 'login'
   if (!learningSnapshot.value.bookmarksReady)
     return loading.value || !loadError.value ? 'loading' : 'error'
-  if (learningSnapshot.value.bookmarks.length === 0)
+  if (listedBookmarks.value.length === 0)
     return 'empty'
   if (savedGroups.value.length)
     return 'list'
@@ -188,11 +249,15 @@ const wordbookSheetOptions = ref<Array<{
   wordbookId: WordbookId
   title: string
 }>>([])
-const { motionClasses } = usePageBlurTransition('saved', () => (
+const { motionClasses, motionAllowed } = usePageBlurTransition('saved', () => (
   account.sessionConfirmation.value !== 'checking' && account.sessionConfirmation.value !== 'unavailable'
 ))
 const { headerScrolled, updateHeaderScroll } = useAppHeaderScroll()
-onPageScroll(({ scrollTop }) => updateHeaderScroll(scrollTop))
+let pageScrollTop = 0
+onPageScroll(({ scrollTop }) => {
+  pageScrollTop = scrollTop
+  updateHeaderScroll(scrollTop)
+})
 
 async function loadBookmarks(force = false) {
   if (loadPromise)
@@ -233,9 +298,181 @@ watch(() => [account.currentAccount.value?.id, loginRequired.value], () => {
   contentSettled.value = false
   loading.value = false
   wordbookSheetOpen.value = false
+  touchedBookmarks.value = {}
+  pendingSaved.value = {}
+  dropDetail()
   if (!loginRequired.value)
     void loadBookmarks()
 }, { flush: 'sync' })
+
+/* ---------- An opened word: the same card as on the home (Client ADR 0042) ---------- */
+const pageInstance = getCurrentInstance()
+const audio = useAudioPlayback()
+const audioState = computed(() => ({ id: audio.state.id, status: audio.state.status }))
+const pageVisible = ref(false)
+const relatedSheetOpen = ref(false)
+const priorityHelpOpen = ref(false)
+const detailOpen = ref(false)
+// Follows `detailOpen`, but closes only after the row to fold back into has been measured.
+const detailShown = ref(false)
+const detailRendered = ref(false)
+const detailFrame = ref<WordFanFrame | null>(null)
+// The words to swipe through, fixed when a word opens so removing one does not move the others.
+const detailWords = ref<{ word: string, wordbookId: WordbookId }[]>([])
+const detailIndex = ref(0)
+
+function detailTrackAt(offset: number): LearningWordTrack | null {
+  const count = detailWords.value.length
+  if (!count || (offset && count < 2))
+    return null
+  const key = detailWords.value[(detailIndex.value + offset + count * 2) % count]
+  return learningSnapshot.value.wordTracks.find(track => track.word === key.word && track.wordbookId === key.wordbookId) ?? null
+}
+const currentTrack = computed(() => detailTrackAt(0))
+const previousTrack = computed(() => detailTrackAt(-1))
+const nextTrack = computed(() => detailTrackAt(1))
+// One more on each side waits off screen, so the next neighbour slides in rather than popping in.
+const previousTrack2 = computed(() => detailTrackAt(-2))
+const nextTrack2 = computed(() => detailTrackAt(2))
+const relatedVocabulary = computed(() => (
+  currentTrack.value && currentTrack.value.availability !== 'revoked' ? currentTrack.value.relatedVocabulary : []
+))
+
+function priorityOf(track: LearningWordTrack) {
+  const wordbook = learningSnapshot.value.wordbooks.find(item => item.id === track.wordbookId)
+  return getTrackLearningPriority(track, wordbook?.exam) ?? null
+}
+
+const { likeState, previewLike, toggleLike } = useWordReadingLike(() => currentTrack.value)
+const wordEntry = useWordEntryProgress({
+  accountId: () => account.currentAccount.value?.id,
+  track: () => currentTrack.value,
+  neighbours: () => detailOpen.value ? [previousTrack.value, nextTrack.value] : [],
+  visible: () => pageVisible.value,
+  ready: () => !loginRequired.value,
+  prepare: () => bootstrapApplication(),
+  load: key => learning.getWordCardProgress(key),
+})
+const practiceLoading = computed(() => currentTrack.value?.availability !== 'revoked' && wordEntry.loading.value)
+const practiceLabel = computed(() => {
+  if (currentTrack.value?.availability === 'revoked')
+    return '内容已停用 · 切换词本'
+  return practiceLoading.value ? '正在同步学习状态…' : getWordCardActionLabel(wordEntry.progress.value)
+})
+
+function measureRow(word: string): Promise<{ left: number, top: number, width: number, height: number } | null> {
+  const row = savedGroups.value.flatMap(group => group.items).find(item => item.word === word)
+  if (!row)
+    return Promise.resolve(null)
+  return new Promise((resolve) => {
+    uni.createSelectorQuery()
+      .in(pageInstance?.proxy)
+      .select(`#${row.rowId}`)
+      .boundingClientRect((rect) => {
+        const box = rect as { left?: number, top?: number, width?: number, height?: number } | null
+        resolve(box?.width && box.height && box.left !== undefined && box.top !== undefined
+          ? { left: box.left, top: box.top, width: box.width, height: box.height }
+          : null)
+      })
+      .exec()
+  })
+}
+
+function frameOf(box: { left: number, top: number, width: number, height: number } | null): WordFanFrame | null {
+  return box && { centerX: box.left + box.width / 2, centerY: box.top + box.height / 2, width: box.width, height: box.height, rotate: 0 }
+}
+
+/** The row to fold back into; swiping may have reached one that is off screen, so it is brought back first. */
+async function landingFrame(word: string) {
+  const box = await measureRow(word)
+  if (!box)
+    return null
+  const { windowHeight } = uni.getWindowInfo()
+  // Clear of the brand bar above and the dock below.
+  if (box.top >= 96 && box.top + box.height <= windowHeight - 96)
+    return frameOf(box)
+  await new Promise<void>(resolve => uni.pageScrollTo({
+    scrollTop: Math.max(0, pageScrollTop + box.top - (windowHeight - box.height) / 2),
+    duration: 0,
+    complete: () => resolve(),
+  }))
+  return frameOf(await measureRow(word))
+}
+
+async function openDetail(word: string, wordbookId: WordbookId) {
+  if (detailRendered.value)
+    return
+  detailRendered.value = true
+  detailWords.value = savedGroups.value.flatMap(group => group.items)
+    .filter(item => !item.track.locked)
+    .map(item => ({ word: item.word, wordbookId: item.track.wordbookId }))
+  detailIndex.value = Math.max(0, detailWords.value.findIndex(item => item.word === word && item.wordbookId === wordbookId))
+  detailFrame.value = frameOf(await measureRow(word))
+  if (detailRendered.value)
+    detailOpen.value = true
+}
+
+// The page behind an opened word must not scroll; it is free again while the card finds its row.
+const pageStyle = computed(() => detailOpen.value ? `${pageCanvasStyle.value} overflow: hidden;` : pageCanvasStyle.value)
+watch(detailOpen, (open) => {
+  audio.stop()
+  if (open)
+    detailShown.value = true
+})
+
+async function closeDetail() {
+  if (!detailOpen.value)
+    return
+  const word = detailWords.value[detailIndex.value]?.word
+  detailOpen.value = false
+  await nextTick()
+  detailFrame.value = word ? await landingFrame(word) : null
+  detailShown.value = false
+}
+
+/** The words are gone with their account: nothing to fold back into. */
+function dropDetail() {
+  if (!detailShown.value)
+    detailRendered.value = false
+  detailFrame.value = null
+  detailOpen.value = false
+  detailShown.value = false
+  relatedSheetOpen.value = false
+  priorityHelpOpen.value = false
+}
+
+function onDetailClosed() {
+  detailRendered.value = false
+}
+
+function stepDetail(direction: 1 | -1) {
+  if (detailWords.value.length > 1)
+    detailIndex.value = stepWordIndex(detailIndex.value, direction, detailWords.value.length)
+}
+
+// Sound and sheets belong to the word they were opened for.
+watch(() => currentTrack.value?.word, () => {
+  audio.stop()
+  relatedSheetOpen.value = false
+  priorityHelpOpen.value = false
+}, { flush: 'sync' })
+
+function startPractice() {
+  if (practiceLoading.value || !currentTrack.value)
+    return
+  uni.navigateTo({
+    url: wordCardEntryUrl(currentTrack.value),
+    fail: () => showToast('暂时无法进入练习，请重试', 'error'),
+  })
+}
+
+/** A locked word asks for access; any other shows the word first, and practice starts from there. */
+function openRow(word: string, wordbookId: WordbookId) {
+  if (isLockedWord(learningSnapshot.value.lockedWords, { wordbookId, word }))
+    openWordbookUnlock(wordbookId)
+  else
+    void openDetail(word, wordbookId)
+}
 
 function openWord(word: string, wordbookId: string) {
   if (isLockedWord(learningSnapshot.value.lockedWords, { wordbookId, word })) {
@@ -266,12 +503,21 @@ function selectWordbook(wordbookId: WordbookId) {
 }
 
 onLoad(() => void loadBookmarks())
-onShow(() => void loadBookmarks())
+onShow(() => {
+  pageVisible.value = true
+  void loadBookmarks()
+})
+onHide(() => {
+  pageVisible.value = false
+  wordEntry.forget()
+  touchedBookmarks.value = {}
+})
+onUnmounted(() => wordEntry.cancel())
 </script>
 
 <template>
   <!-- #ifdef MP-WEIXIN -->
-  <page-meta :page-style="pageCanvasStyle" />
+  <page-meta :page-style="pageStyle" />
   <!-- #endif -->
   <CtxaAppShell active-nav="saved" :header-scrolled="headerScrolled">
     <view
@@ -359,17 +605,18 @@ onShow(() => void loadBookmarks())
             </view>
             <view
               v-for="item in group.items"
+              :id="item.rowId"
               :key="`${item.wordbookId}:${item.word}`"
-              class="saved-item"
+              class="saved-item relative"
               :class="{ 'ctxa-motion-layer': rowsAtEntry }"
               :style="{ '--stagger-index': item.motionIndex }"
               hover-class="saved-item--pressed"
               role="button"
               tabindex="0"
-              :aria-label="item.track.locked ? `${item.word}，需要词本权益` : `学习 ${item.word}`"
-              @tap="openWord(item.word, item.track.wordbookId)"
+              :aria-label="item.track.locked ? `${item.word}，需要词本权益` : `查看 ${item.word}`"
+              @tap="openRow(item.word, item.track.wordbookId)"
             >
-              <view class="saved-item__content relative min-w-0 flex flex-1 flex-col gap-[5px] pr-[66px]">
+              <view class="saved-item__content relative min-w-0 flex flex-1 flex-col gap-[5px] pr-[66px] transition-opacity duration-200" :class="{ 'opacity-42': !isSaved(item.word) }">
                 <view class="min-w-0 flex items-center gap-[8px]">
                   <text class="ctxa-type-word [overflow-wrap:anywhere] min-w-0 text-[32px] leading-[1.25]">
                     {{ item.word }}
@@ -425,6 +672,21 @@ onShow(() => void loadBookmarks())
                   {{ item.track.meaning }}
                 </text>
               </view>
+              <view
+                class="ctxa-press absolute bottom-[6px] right-[4px] h-[44px] w-[44px] flex items-center justify-center"
+                :style="{ color: isSaved(item.word) ? 'var(--ctxa-favourite)' : 'var(--ctxa-ink-secondary)' }"
+                hover-stop-propagation
+                role="button"
+                tabindex="0"
+                :aria-label="isSaved(item.word) ? `取消收藏 ${item.word}` : `收藏 ${item.word}`"
+                :aria-pressed="isSaved(item.word)"
+                @tap.stop="toggleSaved(item.word, item.track.wordbookId, true)"
+              >
+                <view class="ctxa-press__icon" aria-hidden="true">
+                  <view v-if="isSaved(item.word)" key="saved" class="i-ph-heart-fill h-[20px] w-[20px]" />
+                  <view v-else key="unsaved" class="i-ph-heart h-[20px] w-[20px]" />
+                </view>
+              </view>
             </view>
           </template>
           <view v-if="hasUnrenderableBookmarks" class="min-h-[104px] flex flex-col justify-center gap-ctxa-2 px-ctxa-4 py-ctxa-3" role="status">
@@ -468,6 +730,91 @@ onShow(() => void loadBookmarks())
         </view>
       </view>
     </CtxaBottomSheet>
+
+    <CtxaWordDetail
+      :open="detailShown"
+      :frame="detailFrame"
+      :has-neighbours="detailWords.length > 1"
+      :reduced-motion="!motionAllowed"
+      @close="closeDetail"
+      @step="stepDetail"
+      @closed="onDetailClosed"
+    >
+      <template #current>
+        <CtxaWordDetailCard
+          v-if="currentTrack"
+          :track="currentTrack"
+          :saved="isSaved(currentTrack.word)"
+          :saving-bookmark="currentTrack.word in pendingSaved"
+          :priority="priorityOf(currentTrack)"
+          live
+          :audio="audioState"
+          :like="likeState"
+          @save="toggleSaved(currentTrack.word, currentTrack.wordbookId)"
+          @collapse="closeDetail"
+          @priority="priorityHelpOpen = true"
+          @related="relatedSheetOpen = true"
+          @play="audio.play"
+          @like="toggleLike"
+        />
+      </template>
+      <template #action>
+        <CtxaButton v-if="currentTrack" disabled-appearance="stable" :disabled="practiceLoading" @click="startPractice">
+          <view class="flex items-center justify-center gap-[6px]">
+            <text>{{ practiceLabel }}</text>
+            <view v-if="!practiceLoading" class="i-hugeicons-arrow-right-02" aria-hidden="true" />
+          </view>
+        </CtxaButton>
+      </template>
+      <template #prev>
+        <CtxaWordDetailCard
+          v-if="previousTrack"
+          :track="previousTrack"
+          :saved="isSaved(previousTrack.word)"
+          :priority="priorityOf(previousTrack)"
+          :like="previewLike(previousTrack)"
+          :live="false"
+        />
+      </template>
+      <template #next>
+        <CtxaWordDetailCard
+          v-if="nextTrack"
+          :track="nextTrack"
+          :saved="isSaved(nextTrack.word)"
+          :priority="priorityOf(nextTrack)"
+          :like="previewLike(nextTrack)"
+          :live="false"
+        />
+      </template>
+      <template #prev2>
+        <CtxaWordDetailCard
+          v-if="previousTrack2"
+          :track="previousTrack2"
+          :saved="isSaved(previousTrack2.word)"
+          :priority="priorityOf(previousTrack2)"
+          :like="previewLike(previousTrack2)"
+          :live="false"
+        />
+      </template>
+      <template #next2>
+        <CtxaWordDetailCard
+          v-if="nextTrack2"
+          :track="nextTrack2"
+          :saved="isSaved(nextTrack2.word)"
+          :priority="priorityOf(nextTrack2)"
+          :like="previewLike(nextTrack2)"
+          :live="false"
+        />
+      </template>
+    </CtxaWordDetail>
+    <CtxaLearningPrioritySheet :open="priorityHelpOpen" @close="priorityHelpOpen = false" />
+    <CtxaRelatedVocabularySheet
+      v-if="currentTrack"
+      :open="relatedSheetOpen && relatedVocabulary.length > 0"
+      :word="currentTrack.word"
+      :items="relatedVocabulary"
+      @close="relatedSheetOpen = false"
+    />
   </CtxaAppShell>
 </template>
 

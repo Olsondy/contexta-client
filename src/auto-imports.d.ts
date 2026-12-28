@@ -9,6 +9,7 @@ declare global {
   const DEFAULT_PREFERENCES: typeof import('./stores/preferences')['DEFAULT_PREFERENCES']
   const EffectScope: typeof import('vue')['EffectScope']
   const PREFERENCE_STORAGE_KEY: typeof import('./stores/preferences')['PREFERENCE_STORAGE_KEY']
+  const TODAY_GROWTH_DELAY_MS: typeof import('./composables/useTodayProgressGrowth')['TODAY_GROWTH_DELAY_MS']
   const USER_AGREEMENT_PAGE: typeof import('./composables/useUserAgreementConsent')['USER_AGREEMENT_PAGE']
   const asyncComputed: typeof import('@vueuse/core')['asyncComputed']
   const autoResetRef: typeof import('@vueuse/core')['autoResetRef']
@@ -319,6 +320,7 @@ declare global {
   const useTitle: typeof import('@vueuse/core')['useTitle']
   const useToNumber: typeof import('@vueuse/core')['useToNumber']
   const useToString: typeof import('@vueuse/core')['useToString']
+  const useTodayProgressGrowth: typeof import('./composables/useTodayProgressGrowth')['useTodayProgressGrowth']
   const useToggle: typeof import('@vueuse/core')['useToggle']
   const useTransition: typeof import('@vueuse/core')['useTransition']
   const useUrlSearchParams: typeof import('@vueuse/core')['useUrlSearchParams']
@@ -372,6 +374,9 @@ declare global {
   export type { ShareChallengeStatus, ShareChallengeDependencies } from './composables/useShareChallenge'
   import('./composables/useShareChallenge')
   // @ts-ignore
+  export type { TodayProgressValue } from './composables/useTodayProgressGrowth'
+  import('./composables/useTodayProgressGrowth')
+  // @ts-ignore
   export type { WordCardEntry } from './composables/wordCardEntry'
   import('./composables/wordCardEntry')
   // @ts-ignore
@@ -390,6 +395,7 @@ declare module 'vue' {
     readonly DEFAULT_PREFERENCES: UnwrapRef<typeof import('./stores/preferences')['DEFAULT_PREFERENCES']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
     readonly PREFERENCE_STORAGE_KEY: UnwrapRef<typeof import('./stores/preferences')['PREFERENCE_STORAGE_KEY']>
+    readonly TODAY_GROWTH_DELAY_MS: UnwrapRef<typeof import('./composables/useTodayProgressGrowth')['TODAY_GROWTH_DELAY_MS']>
     readonly USER_AGREEMENT_PAGE: UnwrapRef<typeof import('./composables/useUserAgreementConsent')['USER_AGREEMENT_PAGE']>
     readonly asyncComputed: UnwrapRef<typeof import('@vueuse/core')['asyncComputed']>
     readonly autoResetRef: UnwrapRef<typeof import('@vueuse/core')['autoResetRef']>
@@ -700,6 +706,7 @@ declare module 'vue' {
     readonly useTitle: UnwrapRef<typeof import('@vueuse/core')['useTitle']>
     readonly useToNumber: UnwrapRef<typeof import('@vueuse/core')['useToNumber']>
     readonly useToString: UnwrapRef<typeof import('@vueuse/core')['useToString']>
+    readonly useTodayProgressGrowth: UnwrapRef<typeof import('./composables/useTodayProgressGrowth')['useTodayProgressGrowth']>
     readonly useToggle: UnwrapRef<typeof import('@vueuse/core')['useToggle']>
     readonly useTransition: UnwrapRef<typeof import('@vueuse/core')['useTransition']>
     readonly useUrlSearchParams: UnwrapRef<typeof import('@vueuse/core')['useUrlSearchParams']>

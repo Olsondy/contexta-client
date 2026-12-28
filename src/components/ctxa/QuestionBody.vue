@@ -91,8 +91,7 @@ const blank = computed(() => blankChoiceState({
 
       <view v-if="question.questionType === 'true-false.v1'" class="mt-[20px]">
         <CtxaBlankChoice
-          before="这句话"
-          after="符合原文？"
+          before="这句话与原文"
           :options="question.choices"
           :value="blank.value"
           :status="blank.status"

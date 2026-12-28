@@ -83,8 +83,8 @@ function projectUnsolvedQuestion(question: LearningQuestionV1 | ChallengeQuestio
       prompt: question.statement.en,
       promptTranslation: question.statement.zh,
       choices: [
-        { id: 'true', label: '是', translation: '符合原文' },
-        { id: 'false', label: '否', translation: '不符合原文' },
+        { id: 'true', label: '相符', translation: '符合原文' },
+        { id: 'false', label: '不符', translation: '不符合原文' },
       ],
     }
   }

@@ -205,7 +205,7 @@ describe('challenge page', () => {
   it('words the result dialog, with the line against everyone else once the accuracy is known', () => {
     const choice = projectSessionQuestion(answered.question, true)
     const letter = String.fromCharCode(65 + choice.choices.findIndex(item => item.correct))
-    const trueFalse = [{ label: '是', correct: false }, { label: '否', correct: true }]
+    const trueFalse = [{ label: '相符', correct: false }, { label: '不符', correct: true }]
 
     expect(challengeResultDialog(true, choice.choices, choice.questionType, null))
       .toEqual({ correct: true, heading: '恭喜你，你答对了！', answer: null, stat: null })
@@ -215,7 +215,7 @@ describe('challenge page', () => {
       .toEqual({ correct: false, heading: '很遗憾，你答错了！', answer: letter, stat: { before: '没关系，有 ', value: '62%', after: ' 的人也答错了', text: '没关系，有 62% 的人也答错了' } })
     expect(challengeResultDialog(false, choice.choices, choice.questionType, 0)?.stat?.text).toBe('没关系，有 100% 的人也答错了')
     expect(challengeResultDialog(false, trueFalse, 'true-false.v1', null))
-      .toEqual({ correct: false, heading: '很遗憾，你答错了！', answer: '否', stat: null })
+      .toEqual({ correct: false, heading: '很遗憾，你答错了！', answer: '不符', stat: null })
     // A share that rounds to 0% is left out rather than shown.
     expect(challengeResultDialog(true, choice.choices, choice.questionType, 100).stat).toBeNull()
   })

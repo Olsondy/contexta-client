@@ -69,8 +69,8 @@ function questionToLegacy(question: LearningQuestionV1): LearningQuestion {
       prompt: question.statement.en,
       promptTranslation: question.statement.zh,
       choices: [
-        { id: 'true', label: '是', translation: 'Yes', analysis: question.solution.explanationZh, correct },
-        { id: 'false', label: '否', translation: 'No', analysis: question.solution.explanationZh, correct: !correct },
+        { id: 'true', label: '相符', translation: 'Yes', analysis: question.solution.explanationZh, correct },
+        { id: 'false', label: '不符', translation: 'No', analysis: question.solution.explanationZh, correct: !correct },
       ],
       translation: question.context.translationZh,
       contextAnalysis: question.solution.explanationZh,

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import type { BlankChoiceStatus } from '@/domain/session-presentation'
 
-// One pick between two one-character words, printed inside the sentence like a test paper: （ 是 / 否 ）.
+// One pick between two two-character words that end the sentence, like a test paper: （ 相符 / 不符 ）.
 // After the pick the brackets close around that word and the other one leaves. Only transforms and opacity
-// move, over a fixed 120px slot, so the distances below hold for one-character words only.
+// move, over a fixed 156px slot, so the distances below hold for two-character words only.
 const props = withDefaults(defineProps<{
   before: string
-  after: string
   options: { id: string, label: string }[]
   /** The word in the brackets, or null while both are offered. */
   value: string | null
@@ -46,12 +45,12 @@ function choose(id: string) {
     class="blank-choice w-full flex justify-center pb-[28px] text-[18px] text-ctxa-ink leading-[48px]"
     :class="{ 'blank-choice--closed': value !== null, 'blank-choice--judged': result }"
     role="radiogroup"
-    :aria-label="`${before}${options.map(option => option.label).join('')}${after}`"
+    :aria-label="`${before}${options.map(option => option.label).join('还是')}`"
   >
     <view class="blank-choice__before flex-none whitespace-nowrap" aria-hidden="true">
       {{ before }}
     </view>
-    <view class="relative h-[48px] w-[120px] flex-none">
+    <view class="relative h-[48px] w-[156px] flex-none">
       <view class="blank-choice__open pointer-events-none absolute left-0 top-0 w-[18px] whitespace-nowrap" aria-hidden="true">
         {{ MARKS.open }}
       </view>
@@ -64,7 +63,7 @@ function choose(id: string) {
       <view
         v-for="(option, index) in options"
         :key="option.id"
-        class="blank-choice__option absolute top-0 h-[48px] w-[60px] text-center font-700"
+        class="blank-choice__option absolute top-0 h-[48px] w-[78px] text-center font-700"
         :class="optionClass(option.id, index)"
         role="radio"
         :tabindex="disabled || value !== null ? -1 : 0"
@@ -78,22 +77,18 @@ function choose(id: string) {
           {{ option.label }}
         </text>
       </view>
-      <view v-if="result" class="pointer-events-none absolute left-[60px] top-0 h-[48px] w-[22px] flex items-center justify-center text-[20px]" :class="result.ink" aria-hidden="true">
+      <view v-if="result" class="pointer-events-none absolute left-[86px] top-0 h-[48px] w-[22px] flex items-center justify-center text-[20px]" :class="result.ink" aria-hidden="true">
         <view :class="[result.icon, animateResult ? result.motion : '']" />
       </view>
       <view v-if="note" class="pointer-events-none absolute left-0 right-0 top-[50px] text-center text-[14px] leading-[20px]" :class="result ? result.ink : 'text-ctxa-ink-secondary'" aria-hidden="true">
         {{ note }}
       </view>
     </view>
-    <view class="blank-choice__after flex-none whitespace-nowrap" aria-hidden="true">
-      {{ after }}
-    </view>
   </view>
 </template>
 
 <style scoped>
 .blank-choice__before,
-.blank-choice__after,
 .blank-choice__open,
 .blank-choice__close {
   transition: transform 260ms var(--ctxa-ease);
@@ -125,11 +120,11 @@ function choose(id: string) {
 }
 
 .blank-choice__option--first {
-  transform: translateX(5px);
+  transform: translateX(4px);
 }
 
 .blank-choice__option--second {
-  transform: translateX(-5px);
+  transform: translateX(-4px);
 }
 
 .blank-choice__option--gone {
@@ -142,29 +137,28 @@ function choose(id: string) {
 
 .blank-choice--closed .blank-choice__before,
 .blank-choice--closed .blank-choice__open {
-  transform: translateX(14px);
+  transform: translateX(23px);
 }
 
-.blank-choice--closed .blank-choice__after,
 .blank-choice--closed .blank-choice__close {
-  transform: translateX(-14px);
+  transform: translateX(-23px);
 }
 
 .blank-choice__option--first.blank-choice__option--chosen {
-  transform: translateX(30px);
+  transform: translateX(39px);
 }
 
 .blank-choice__option--second.blank-choice__option--chosen {
-  transform: translateX(-30px);
+  transform: translateX(-39px);
 }
 
 /* The word makes room for its mark. */
 .blank-choice--judged .blank-choice__option--first.blank-choice__option--chosen {
-  transform: translateX(20px);
+  transform: translateX(28px);
 }
 
 .blank-choice--judged .blank-choice__option--second.blank-choice__option--chosen {
-  transform: translateX(-40px);
+  transform: translateX(-50px);
 }
 
 /* #ifdef H5 */
@@ -176,7 +170,6 @@ function choose(id: string) {
 
 @media (prefers-reduced-motion: reduce) {
   .blank-choice__before,
-  .blank-choice__after,
   .blank-choice__open,
   .blank-choice__close,
   .blank-choice__option {

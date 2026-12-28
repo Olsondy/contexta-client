@@ -193,7 +193,7 @@ describe('answer feedback', () => {
     const { api, answer, outcome } = await setupPending({ value: false })
     answer.mockResolvedValue(outcome('answeredIncorrect'))
     await api.chooseContext('true')
-    expect(api.answerAnnouncement.value).toBe('答错了，正确答案：否')
+    expect(api.answerAnnouncement.value).toBe('答错了，正确答案：不符')
   })
 
   it('selects at once and clears the choice when saving fails', async () => {

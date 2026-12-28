@@ -124,7 +124,7 @@ function readScrollTop(): Promise<number | null> {
 
 /**
  * Scrolls down just enough to show content that ends behind the dock; `end` is its distance from the top
- * of the slot content. It passes the header's collapse range, so settling cannot pull it back.
+ * of the slot content. It passes the collapse range, so settling cannot pull it back.
  */
 async function revealAboveDock(end: number) {
   const seq = resetSeq.value
@@ -489,35 +489,50 @@ module.exports = {
   transform: scale(0.94);
 }
 
-/* The same tint-only fallback and masked blur as the app header. */
-.ctxa-practice-header__surface::before {
+/* The surface slides up when the header collapses, so its fades are measured from the bottom edge: percentages
+   of the full height would leave the collapsed row half transparent. Everything above the last 28px stays covered. */
+.ctxa-practice-header__surface::before,
+.ctxa-practice-header__surface::after {
   position: absolute;
-  top: 0;
+  bottom: calc(0px - var(--ctxa-header-fade-space));
   left: 0;
   width: 100%;
-  height: calc(100% + var(--ctxa-header-fade-space));
-  background: linear-gradient(180deg, var(--ctxa-header-surface) 45%, transparent 100%);
   content: '';
   opacity: 0;
   transition: opacity 180ms ease;
 }
 
+.ctxa-practice-header__surface::before {
+  top: 0;
+  background: linear-gradient(0deg, transparent 0, var(--ctxa-header-surface) 16px, var(--ctxa-header-surface-strong) 28px);
+}
+
 @supports ((-webkit-mask-image: linear-gradient(#000, transparent)) or (mask-image: linear-gradient(#000, transparent))) {
   .ctxa-practice-header__surface::before {
-    background: var(--ctxa-header-surface);
     -webkit-backdrop-filter: blur(var(--ctxa-header-blur));
     backdrop-filter: blur(var(--ctxa-header-blur));
-    -webkit-mask-image: var(--ctxa-header-fade-mask);
-    mask-image: var(--ctxa-header-fade-mask);
+    -webkit-mask-image: linear-gradient(0deg, transparent 8px, #000 28px);
+    mask-image: linear-gradient(0deg, transparent 8px, #000 28px);
+  }
+
+  /* A lighter blur leads into the full one, like the layers behind the dock. */
+  .ctxa-practice-header__surface::after {
+    height: 32px;
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    -webkit-mask-image: linear-gradient(0deg, transparent 0, #000 12px, #000 20px, transparent 32px);
+    mask-image: linear-gradient(0deg, transparent 0, #000 12px, #000 20px, transparent 32px);
   }
 }
 
-.ctxa-practice-header__surface--scrolled::before {
+.ctxa-practice-header__surface--scrolled::before,
+.ctxa-practice-header__surface--scrolled::after {
   opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ctxa-practice-header__surface::before,
+  .ctxa-practice-header__surface::after,
   .ctxa-practice-header__back {
     transition: none;
   }

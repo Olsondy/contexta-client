@@ -50,6 +50,8 @@ page,
 
   --ctxa-header-ink: var(--ctxa-ink);
   --ctxa-header-surface: rgba(37, 40, 37, 0.42);
+  /* Behind a word that sits straight on scrolled text, not on a solid bar. */
+  --ctxa-header-surface-strong: rgba(37, 40, 37, 0.86);
   /* The dock's fade over a sheet (the progress drawer) tints with the sheet, not the page. */
   --ctxa-sheet-veil: rgba(46, 49, 46, 0.42);
   --ctxa-header-blur: 8px;
@@ -169,6 +171,7 @@ page,
 
   --ctxa-header-ink: var(--ctxa-ink);
   --ctxa-header-surface: rgba(241, 242, 240, 0.42);
+  --ctxa-header-surface-strong: rgba(241, 242, 240, 0.86);
   --ctxa-sheet-veil: rgba(251, 252, 250, 0.42);
   --ctxa-header-border: var(--ctxa-line);
   --ctxa-primary-nav-surface: var(--ctxa-surface);

@@ -87,6 +87,7 @@ const blankOffset = ref<number | null>(waiting.value ? 0 : null)
 const poses = ref<Pose[]>([])
 const transitions = ref<string[]>([])
 const fading = ref(false)
+// Set from the gather until the new pile has arrived; the cards already answer while they spring open.
 const busy = ref(false)
 const timers = new Set<ReturnType<typeof setTimeout>>()
 
@@ -96,6 +97,16 @@ function later(fn: () => void, ms: number) {
     fn()
   }, ms)
   timers.add(timer)
+}
+
+let settleTimer: ReturnType<typeof setTimeout> | undefined
+/** Drops the transitions once the cards rest; a newer movement replaces the pending one. */
+function settle(ms: number) {
+  clearTimeout(settleTimer)
+  settleTimer = setTimeout(() => {
+    if (!busy.value)
+      transitions.value = []
+  }, ms)
 }
 
 function cardSize() {
@@ -248,12 +259,12 @@ function deal(next: WordFanCard[], direction: 1 | -1) {
   const out = -direction // swiping left (next) sends the pile off to the left
   // 1. gather into the middle
   poses.value = shown.value.map((_, index) => pileOf(count, index))
-  transitions.value = shown.value.map((_, index) => `transform 240ms ${EASE_GATHER} ${Math.abs(index - mid) * 20}ms, opacity 220ms ease`)
+  transitions.value = shown.value.map((_, index) => `transform 150ms ${EASE_GATHER} ${Math.abs(index - mid) * 10}ms, opacity 220ms ease`)
   // 2. the pile leaves in one piece, top cards a hair ahead
   later(() => {
     poses.value = shown.value.map((_, index) => ({ ...pileOf(count, index, out * OFF_SCREEN), r: out * 16 + (index - mid) * 3, y: pileOf(count, index).y - 24 }))
-    transitions.value = shown.value.map((_, index) => `transform 300ms ${EASE_FLY} ${(count - 1 - index) * 18}ms, opacity 220ms ease`)
-  }, 270)
+    transitions.value = shown.value.map((_, index) => `transform 190ms ${EASE_FLY} ${(count - 1 - index) * 10}ms, opacity 220ms ease`)
+  }, 165)
   // 3. the new pile waits beyond the other edge, then slides in
   later(() => {
     blankOffset.value = null
@@ -263,19 +274,17 @@ function deal(next: WordFanCard[], direction: 1 | -1) {
     transitions.value = next.map(() => 'none')
     later(() => {
       poses.value = next.map((_, index) => pileOf(total, index))
-      transitions.value = next.map(() => `transform 300ms ${EASE_IN}, opacity 220ms ease`)
+      transitions.value = next.map(() => `transform 200ms ${EASE_IN}, opacity 220ms ease`)
       // 4. it springs open into the fan, the middle pair first
       later(() => {
         const totalMid = (total - 1) / 2
         poses.value = slotsFor(total).poses
-        transitions.value = next.map((_, index) => `transform 560ms ${EASE_SPRING} ${Math.abs(index - totalMid) * 50}ms, opacity 220ms ease`)
-        later(() => {
-          transitions.value = []
-          busy.value = false
-        }, 680)
-      }, 340)
+        transitions.value = next.map((_, index) => `transform 420ms ${EASE_SPRING} ${Math.abs(index - totalMid) * 30}ms, opacity 220ms ease`)
+        busy.value = false
+        settle(480)
+      }, 200)
     }, 34)
-  }, 590)
+  }, 385)
 }
 
 watch(() => props.groupKey, (key, previous) => {
@@ -317,10 +326,7 @@ watch(() => props.compactScale, () => {
     return
   const transition = props.reducedMotion ? '' : 'transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease'
   rest(transition)
-  later(() => {
-    if (!busy.value)
-      transitions.value = []
-  }, 360)
+  settle(360)
 })
 
 /** Where a card sits on screen, for opening it in place. */
@@ -362,6 +368,7 @@ function onCardTap(index: number) {
 defineExpose({ cardFrame, onSwipe })
 
 onUnmounted(() => {
+  clearTimeout(settleTimer)
   timers.forEach(clearTimeout)
   timers.clear()
 })

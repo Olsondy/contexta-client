@@ -138,6 +138,16 @@ describe('bottom sheet WXS gesture', () => {
     }
   })
 
+  it('stays open when the finger pushes back up before letting go', () => {
+    const ui = create()
+    drag.touchstart(event(0, 0), ui.owner)
+    drag.touchmove(event(180, 200), ui.owner)
+    drag.touchmove(event(140, 240), ui.owner)
+    drag.touchend(event(130, 256), ui.owner)
+    expect(ui.sheetStyles.transform).toBe('translate3d(0, 0, 0)')
+    expect(ui.owner.callMethod).not.toHaveBeenCalled()
+  })
+
   it('bounds upward resistance and never dismisses upward', () => {
     const ui = create()
     drag.touchstart(event(400, 0), ui.owner)

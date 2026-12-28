@@ -6,7 +6,7 @@ const paths = navigation.map(item => item.path.slice(1))
 const labels = navigation.map(item => item.label)
 const icons = navigation.map(item => item.icon)
 // Keep in sync with the selection pop in index.wxss.
-const SELECTION_DURATION_MS = 320
+const SELECTION_DURATION_MS = 180
 // Keep in sync with the collapse animations in index.wxss.
 const COLLAPSE_DURATION_MS = 280
 // WeChat keeps a separate native bar instance for every cached tab page.

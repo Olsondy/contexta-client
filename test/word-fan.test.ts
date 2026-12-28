@@ -93,4 +93,27 @@ describe('word fan while the words load', () => {
     await nextTick()
     expect(keys()).toEqual(['blank-0', 'blank-1', 'blank-2', 'blank-3'])
   })
+
+  it('accepts the next swipe while the new cards are still springing open', async () => {
+    const { api, props, emit, keys } = setup({ cards: cards('a', 'b', 'c', 'd'), groupKey: 'book:0:12' })
+    props.cards = cards('e', 'f', 'g', 'h')
+    props.groupKey = 'book:4:12'
+    await nextTick()
+    vi.advanceTimersByTime(300)
+    api.onSwipe({ direction: 1 })
+    expect(emit).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(330)
+    api.onSwipe({ direction: 1 })
+    expect(emit).toHaveBeenCalledExactlyOnceWith('swipe', 1)
+    props.cards = cards('i', 'j', 'k', 'l')
+    props.groupKey = 'book:8:12'
+    await nextTick()
+    // The interrupted spring must not strip the transitions of the new deal.
+    vi.advanceTimersByTime(500)
+    expect(api.busy.value).toBe(true)
+    expect(api.cardStyle(0).transition).toContain('transform')
+    vi.runAllTimers()
+    expect(keys()).toEqual(['i', 'j', 'k', 'l'])
+    expect(api.busy.value).toBe(false)
+  })
 })

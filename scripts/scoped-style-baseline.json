@@ -514,11 +514,6 @@
       "display"
     ]
   },
-  "src/pages/index.vue": {
-    ".word-fan__skeleton": [
-      "margin-left"
-    ]
-  },
   "src/pages/onboarding/index.vue": {
     ".onboarding-card": [
       "background",

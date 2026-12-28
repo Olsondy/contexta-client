@@ -185,11 +185,18 @@ onLoad((query) => {
         </view>
       </CtxaPracticeHeader>
 
-      <view v-else-if="status === 'loading' && !loginRequired" class="box-border min-h-screen px-[20px]" aria-label="题目加载中">
-        <view class="mt-ctxa-6 h-[150px] rounded-ctxa-sm bg-ctxa-surface-strong" />
-        <view class="mt-ctxa-6 h-[38px] w-[86%] rounded-ctxa-sm bg-ctxa-surface-strong" />
-        <view v-for="item in 4" :key="item" class="mt-ctxa-2 h-[56px] rounded-ctxa-sm bg-ctxa-surface-strong" />
-      </view>
+      <!-- The practice header itself waits, so back works and nothing sits under the status bar. -->
+      <CtxaPracticeHeader
+        v-else-if="status === 'loading' && !loginRequired"
+        loading
+        word=""
+        :phonetics="{ us: '', uk: '' }"
+        :audio="{ id: null, status: 'idle' }"
+        reset-key="loading"
+        @back="goBack"
+      >
+        <CtxaQuestionSkeleton label="题目加载中" />
+      </CtxaPracticeHeader>
 
       <view v-else-if="status !== 'unavailable'" class="ctxa-page-enter box-border min-h-screen flex flex-col items-center justify-center px-[20px] text-center">
         <text class="block text-[23px] text-ctxa-ink font-700 tracking-[-0.03em]">

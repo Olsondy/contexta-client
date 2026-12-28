@@ -134,8 +134,14 @@ function onRow(item: Item) {
           <view v-if="item.kind === 'entry'" class="i-hugeicons-arrow-right-01 h-[16px] w-[16px] flex-none text-ctxa-ink-tertiary" aria-hidden="true" />
         </template>
       </view>
-      <view v-if="loading && !others" class="px-[4px] py-[16px] text-[14px] text-ctxa-ink-secondary">
-        正在读取练习进度…
+      <view v-if="loading && !others" role="status" aria-busy="true" aria-label="正在读取练习进度">
+        <view v-for="row in 2" :key="row" class="min-h-[56px] flex items-center gap-[12px] px-[10px] py-[6px]" aria-hidden="true">
+          <view class="h-[36px] w-[36px] flex-none rounded-full bg-ctxa-surface-muted" />
+          <view class="flex flex-1 flex-col gap-[8px]">
+            <view class="h-[15px] w-[38%] rounded-ctxa-xs bg-ctxa-surface-strong" />
+            <view class="h-[11px] w-[56%] rounded-ctxa-xs bg-ctxa-surface-strong" />
+          </view>
+        </view>
       </view>
       <view v-else-if="failed && !others" class="flex items-center gap-[12px] px-[4px] py-[12px]">
         <text class="text-[14px] text-ctxa-ink-secondary">

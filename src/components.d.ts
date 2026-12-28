@@ -43,6 +43,7 @@ declare module 'vue' {
     CtxaQuestionBody: typeof import('./components/ctxa/QuestionBody.vue')['default']
     CtxaQuestionExplanation: typeof import('./components/ctxa/QuestionExplanation.vue')['default']
     CtxaQuestionReportSheet: typeof import('./components/ctxa/QuestionReportSheet.vue')['default']
+    CtxaQuestionSkeleton: typeof import('./components/ctxa/QuestionSkeleton.vue')['default']
     CtxaReadingLike: typeof import('./components/ctxa/ReadingLike.vue')['default']
     CtxaRelatedVocabularySheet: typeof import('./components/ctxa/RelatedVocabularySheet.vue')['default']
     CtxaResourceImage: typeof import('./components/ctxa/ResourceImage.vue')['default']

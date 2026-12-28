@@ -1049,18 +1049,7 @@ function navigateFromSession(id: PrimaryNavId) {
           reset-key="loading"
           @back="goBack"
         >
-          <view class="px-[20px]" :aria-label="`${practiceLabel}加载中`">
-            <view class="h-[20px] flex items-center gap-ctxa-3">
-              <view class="skeleton h-[12px] w-[34%] overflow-hidden rounded-ctxa-sm bg-ctxa-surface-strong" />
-              <view class="h-[3px] flex-1 rounded-ctxa-round bg-ctxa-line-strong" />
-            </view>
-            <view class="mt-ctxa-2 min-h-[44px] flex items-center">
-              <view class="skeleton h-[12px] w-[38%] overflow-hidden rounded-ctxa-sm bg-ctxa-surface-strong" />
-            </view>
-            <view class="skeleton h-[150px] overflow-hidden rounded-ctxa-sm bg-ctxa-surface-strong" />
-            <view class="skeleton mt-ctxa-6 h-[38px] w-[86%] overflow-hidden rounded-ctxa-sm bg-ctxa-surface-strong" />
-            <view v-for="item in 4" :key="item" class="skeleton mt-ctxa-2 h-[56px] overflow-hidden rounded-ctxa-sm bg-ctxa-surface-strong" />
-          </view>
+          <CtxaQuestionSkeleton :label="`${practiceLabel}加载中`" />
         </CtxaPracticeHeader>
 
         <template v-else-if="uiStatus === 'error'">
@@ -1435,18 +1424,6 @@ function navigateFromSession(id: PrimaryNavId) {
   .session-goal-speech__bubble {
     animation: none;
   }
-}
-
-.skeleton {
-  background-image: linear-gradient(90deg, transparent, var(--ctxa-shimmer), transparent);
-  background-repeat: no-repeat;
-  background-size: 180px 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
-}
-
-@keyframes skeleton-shimmer {
-  from { background-position: -180px 0; }
-  to { background-position: calc(100% + 180px) 0; }
 }
 
 /* #ifdef H5 */

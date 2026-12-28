@@ -47,6 +47,8 @@ const bundleRequests = new Map<string, number>()
 const selectedId = ref<string | null>(null)
 const stageFailed = ref(false)
 const balance = ref<number | null>(null)
+/** Until the first read settles the balance is still coming; only a failed read shows "—". */
+const balanceSettled = ref(false)
 const loading = ref(false)
 const busyId = ref<string | null>(null)
 const error = ref('')
@@ -217,6 +219,7 @@ watch(() => account.currentAccount.value?.id, () => {
   pendingRedemption.value = null
   stageFailed.value = false
   balance.value = null
+  balanceSettled.value = false
   error.value = ''
   formsError.value = ''
   if (active.value)
@@ -413,6 +416,10 @@ async function refreshBalance(version: number) {
       balance.value = learning.getSnapshot().growth?.pointsBalance ?? null
   }
   catch {}
+  finally {
+    if (version === accountVersion)
+      balanceSettled.value = true
+  }
 }
 
 /**
@@ -628,13 +635,16 @@ function retryStage() {
         <view
           class="flex flex-col items-start gap-ctxa-1 px-ctxa-1 pb-ctxa-2 pt-ctxa-3"
           role="text"
-          :aria-label="balance === null ? '积分余额暂不可用' : `积分余额 ${balance}`"
+          :aria-label="balance === null ? (balanceSettled || error ? '积分余额暂不可用' : '积分余额加载中') : `积分余额 ${balance}`"
         >
           <text class="text-[14px] text-ctxa-ink-secondary leading-[1.45]" aria-hidden="true">
             积分余额
           </text>
           <view class="flex items-baseline gap-[6px]" aria-hidden="true">
-            <text class="text-[56px] text-ctxa-ink font-700 leading-[1.05] tracking-[-0.02em] tabular-nums">
+            <view v-if="balance === null && !balanceSettled && !error" class="h-[59px] flex items-center">
+              <view class="h-[42px] w-[132px] rounded-ctxa-sm bg-ctxa-surface-strong" />
+            </view>
+            <text v-else class="text-[56px] text-ctxa-ink font-700 leading-[1.05] tracking-[-0.02em] tabular-nums">
               {{ displayedBalance ?? '—' }}
             </text>
           </view>
@@ -674,8 +684,8 @@ function retryStage() {
               @failed="index === formIndex && (stageFailed = true)"
             />
             <view v-else class="flex items-center justify-center rounded-ctxa-md bg-ctxa-buddy-stage" :style="{ width: `${STAGE_SIZE}px`, height: `${STAGE_SIZE}px` }">
-              <text v-if="index === formIndex" class="px-ctxa-4 text-center text-[14px] text-ctxa-ink-secondary leading-[1.6]">
-                {{ stageLoading ? '正在准备伙伴…' : '伙伴形象暂时无法显示' }}
+              <text v-if="index === formIndex && !stageLoading" class="px-ctxa-4 text-center text-[14px] text-ctxa-ink-secondary leading-[1.6]">
+                伙伴形象暂时无法显示
               </text>
             </view>
             <!-- A card behind the front one fades toward the surface and brings itself forward on tap. -->
@@ -690,8 +700,8 @@ function retryStage() {
           </view>
         </view>
         <view v-else class="flex items-center justify-center rounded-ctxa-md bg-ctxa-surface-muted" :style="{ width: `${STAGE_SIZE}px`, height: `${STAGE_SIZE}px` }">
-          <text class="px-ctxa-4 text-center text-[14px] text-ctxa-ink-secondary leading-[1.6]">
-            {{ !snapshot.ready && !error || bundlesLoading ? '正在准备伙伴…' : selected ? '伙伴形象暂时无法显示' : error ? '伙伴暂时无法读取' : '暂无可用伙伴' }}
+          <text v-if="(snapshot.ready || error) && !bundlesLoading" class="px-ctxa-4 text-center text-[14px] text-ctxa-ink-secondary leading-[1.6]">
+            {{ selected ? '伙伴形象暂时无法显示' : error ? '伙伴暂时无法读取' : '暂无可用伙伴' }}
           </text>
         </view>
         <template v-if="selected">

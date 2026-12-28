@@ -549,7 +549,8 @@ function confirmCancelClosure() {
               我的勋章
             </text>
             <view class="min-w-0 flex items-center gap-ctxa-1 text-[14px] text-ctxa-ink-secondary">
-              <text class="tabular-nums">
+              <view v-if="!growth && !growthError" class="h-[14px] w-[36px] rounded-ctxa-xs bg-ctxa-surface-strong" aria-hidden="true" />
+              <text v-else class="ctxa-content-reveal tabular-nums">
                 {{ badgeCount === null ? '—' : `${badgeCount} 枚` }}
               </text>
               <view class="i-hugeicons-arrow-right-01 h-[16px] w-[16px] flex-none text-ctxa-ink-tertiary" aria-hidden="true" />

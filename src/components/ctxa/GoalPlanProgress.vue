@@ -87,7 +87,10 @@ onUnmounted(() => clearTimeout(timer))
           <text class="text-[14px] text-ctxa-ink-secondary">
             {{ item.label }}
           </text>
-          <text class="text-[20px] text-ctxa-ink font-700 tabular-nums">
+          <view v-if="summaryLoading" class="h-[28px] flex items-center" aria-hidden="true">
+            <view class="h-[18px] w-[44px] rounded-ctxa-xs bg-ctxa-surface-strong" />
+          </view>
+          <text v-else class="ctxa-content-reveal text-[20px] text-ctxa-ink font-700 leading-[28px] tabular-nums">
             {{ item.value }}
           </text>
         </view>

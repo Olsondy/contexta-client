@@ -47,6 +47,7 @@ declare module 'vue' {
     CtxaResourceImage: typeof import('./components/ctxa/ResourceImage.vue')['default']
     CtxaSessionCompletionDialog: typeof import('./components/ctxa/SessionCompletionDialog.vue')['default']
     CtxaStatusTitle: typeof import('./components/ctxa/StatusTitle.vue')['default']
+    CtxaSuccessMark: typeof import('./components/ctxa/SuccessMark.vue')['default']
     CtxaThemeSelector: typeof import('./components/ctxa/ThemeSelector.vue')['default']
     CtxaToast: typeof import('./components/ctxa/Toast.vue')['default']
     CtxaWordbookDetailDialog: typeof import('./components/ctxa/WordbookDetailDialog.vue')['default']

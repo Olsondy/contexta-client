@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeAccountLevel, isLevelShown } from '@/domain/account-level'
+import { describeAccountLevel, describeLevelUp, isLevelShown } from '@/domain/account-level'
 
 describe('account level', () => {
   it('shows progress inside the current level and what is left to the next', () => {
@@ -34,5 +34,28 @@ describe('account level', () => {
   it('clamps a total reported outside the level range', () => {
     expect(describeAccountLevel({ level: 2, levelStartXp: 20, nextLevelXp: 50 }, 10).progress).toMatchObject({ earned: 0, remaining: 30 })
     expect(describeAccountLevel({ level: 2, levelStartXp: 20, nextLevelXp: 50 }, 80).progress).toMatchObject({ earned: 30, ratio: 1, remaining: 0 })
+  })
+})
+
+describe('level-up in the learning gains', () => {
+  const before = { level: { level: 6, levelStartXp: 100, nextLevelXp: 200 }, xpTotal: 180 }
+  const current = { level: { level: 7, levelStartXp: 200, nextLevelXp: 400 }, xpTotal: 220 }
+
+  it('shows nothing without a change the Server reported', () => {
+    expect(describeLevelUp(null, before, current)).toBeNull()
+    expect(describeLevelUp({ from: 7, to: 7 }, before, current)).toBeNull()
+  })
+
+  it('goes from the old progress to the new one', () => {
+    expect(describeLevelUp({ from: 6, to: 7 }, before, current)).toEqual({ from: 6, to: 7, fromRatio: 0.8, toRatio: 0.1, detail: '再得 180 XP 即可升级' })
+  })
+
+  it('leaves progress out when the overview is missing or for another level', () => {
+    expect(describeLevelUp({ from: 6, to: 7 }, null, before)).toEqual({ from: 6, to: 7, fromRatio: null, toRatio: null, detail: null })
+  })
+
+  it('says so at the highest level', () => {
+    const highest = { level: { level: 7, levelStartXp: 200, nextLevelXp: null }, xpTotal: 220 }
+    expect(describeLevelUp({ from: 6, to: 7 }, before, highest)).toMatchObject({ toRatio: null, detail: '已达最高等级' })
   })
 })

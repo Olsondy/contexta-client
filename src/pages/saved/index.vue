@@ -363,6 +363,7 @@ onShow(() => void loadBookmarks())
               class="saved-item"
               :class="{ 'ctxa-motion-layer': rowsAtEntry }"
               :style="{ '--stagger-index': item.motionIndex }"
+              hover-class="saved-item--pressed"
               role="button"
               tabindex="0"
               :aria-label="item.track.locked ? `${item.word}，需要词本权益` : `学习 ${item.word}`"
@@ -389,6 +390,8 @@ onShow(() => void loadBookmarks())
                   <view
                     v-if="getItemWordbookTags(item).length > 1"
                     class="saved-item__wordbook-tag saved-item__wordbook-tag--more inline-flex cursor-pointer items-center whitespace-nowrap border border-ctxa-line-strong rounded-ctxa-sm border-solid px-[6px] py-[2px] text-[10px] text-ctxa-accent-strong font-700 leading-[1.4] transition-[color,border-color] duration-160"
+                    hover-class="saved-item__wordbook-tag--pressed"
+                    hover-stop-propagation
                     role="button"
                     tabindex="0"
                     :aria-label="`选择 ${item.word} 的词本`"
@@ -519,6 +522,12 @@ onShow(() => void loadBookmarks())
   color: var(--ctxa-ink);
   text-align: left;
   cursor: pointer;
+  transition: background-color 160ms var(--ctxa-ease);
+}
+
+/* scoped: hover-class applies this only while pressed. One layer: the row background alone changes. */
+.saved-item--pressed {
+  background: var(--ctxa-surface-muted);
 }
 
 .saved-item:last-child {
@@ -538,7 +547,8 @@ onShow(() => void loadBookmarks())
   border-style: dashed;
 }
 
-.saved-item__wordbook-tag--more:active {
+/* scoped: hover-class applies this only while pressed. */
+.saved-item__wordbook-tag--pressed {
   color: var(--ctxa-accent-strong);
   border-color: var(--ctxa-accent);
 }

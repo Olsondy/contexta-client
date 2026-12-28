@@ -33,6 +33,10 @@ const scrollAnimated = ref(false)
 const baseSize = computed(() => wordDisplaySize(props.word))
 const pronunciations = computed(() => wordPronunciations(props.phonetics))
 const resetSeq = ref(0)
+// Where an in-place reveal left the content (-1: nowhere); the header must not settle it away from there.
+const heldAt = ref(-1)
+// Extra space after content too short to scroll that far.
+const room = ref(0)
 const geo = computed(() => ({
   top: frame.top,
   width: frame.width,
@@ -42,6 +46,7 @@ const geo = computed(() => ({
   natural: naturalWidth.value,
   reducedMotion: frame.reducedMotion,
   seq: resetSeq.value,
+  hold: heldAt.value,
 }))
 let settleTimer: ReturnType<typeof setTimeout> | undefined
 let measurement = 0
@@ -106,7 +111,58 @@ function onHeaderSettle(payload: { y: number }) {
     void scrollTo(payload.y < HEADER_RANGE / 2 ? 0 : HEADER_RANGE, payload.y, !frame.reducedMotion)
   }, SETTLE_DELAY_MS)
 }
-defineExpose({ onHeaderSettle })
+
+function measureContent(): Promise<{ scrollTop: number, viewport: number, content: number } | null> {
+  return new Promise((resolve) => {
+    uni.createSelectorQuery()
+      .in(instance?.proxy)
+      .select('.ctxa-practice-header__scroll')
+      .fields({ scrollOffset: true, size: true }, () => {})
+      .select('.ctxa-practice-header__content')
+      .fields({ size: true }, () => {})
+      .exec((nodes: ({ scrollTop?: number, height?: number } | null)[]) => {
+        const [scroll, content] = nodes ?? []
+        resolve(typeof scroll?.scrollTop === 'number' && scroll.height && content?.height
+          ? { scrollTop: scroll.scrollTop, viewport: scroll.height, content: content.height }
+          : null)
+      })
+  })
+}
+
+/**
+ * Prepares moving the content up by the height about to open above a choice. The caller runs the
+ * returned function together with the change that opens it, so both reach the screen in one update.
+ */
+async function prepareShift(distance: number): Promise<(() => void) | null> {
+  const before = await measureContent()
+  if (!before)
+    return null
+  return () => {
+    clearTimeout(settleTimer)
+    const target = Math.round(before.scrollTop + distance)
+    const seq = resetSeq.value
+    heldAt.value = target
+    room.value = Math.max(0, target + before.viewport - before.content)
+    scrollAnimated.value = false
+    // The property keeps its last value while the learner scrolls; an equal value would not scroll.
+    scrollTarget.value = scrollTarget.value === target ? target + 1 : target
+    if (room.value)
+      void trimRoom(target, seq)
+  }
+}
+
+/** The opened text usually fills most of the room; what is left over below the view goes again. */
+async function trimRoom(target: number, seq: number) {
+  await nextTick()
+  const after = await measureContent()
+  if (after && seq === resetSeq.value)
+    room.value = Math.max(0, room.value - Math.max(0, Math.floor(after.content - after.viewport - target)))
+}
+
+function releaseRoom() {
+  room.value = 0
+}
+defineExpose({ onHeaderSettle, prepareShift, releaseRoom })
 
 watch(() => props.word, measureWord, { immediate: true })
 watch(() => props.resetKey, (key, previous) => {
@@ -114,6 +170,8 @@ watch(() => props.resetKey, (key, previous) => {
     return
   clearTimeout(settleTimer)
   resetSeq.value++
+  heldAt.value = -1
+  room.value = 0
   void scrollTo(0, 1, false)
 })
 onUnmounted(() => clearTimeout(settleTimer))
@@ -233,7 +291,14 @@ function configure(geo, previous, owner) {
   paint(owner, state, 0)
 }
 
+// The content rests where an in-place reveal put it; settling would move the choice just tapped.
+function held(state, y) {
+  return state.geo && state.geo.hold >= 0 && Math.abs(y - state.geo.hold) <= 2
+}
+
 function settle(owner, state, y) {
+  if (held(state, y))
+    return
   state.settling = true
   owner.callMethod('onHeaderSettle', { y: y })
 }
@@ -266,6 +331,16 @@ function track(owner, state, y, scrollHeight) {
     if (snapped !== state.t) {
       state.t = snapped
       paint(owner, state, 0)
+    }
+    return
+  }
+  if (y <= RANGE && held(state, y)) {
+    cancelSettle(owner, state)
+    var nearest = y > RANGE / 2 ? 1 : 0
+    state.revealed = false
+    if (nearest !== state.t) {
+      state.t = nearest
+      paint(owner, state, REVEAL_MS)
     }
     return
   }
@@ -340,7 +415,7 @@ module.exports = {
       @touchend="practiceHeader.touchend"
       @touchcancel="practiceHeader.touchend"
     >
-      <view :style="{ paddingTop: `${frame.top + HEADER_FULL + 8}px` }">
+      <view class="ctxa-practice-header__content" :style="{ paddingTop: `${frame.top + HEADER_FULL + 8}px`, paddingBottom: `${room}px` }">
         <slot />
       </view>
     </scroll-view>

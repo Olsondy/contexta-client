@@ -43,3 +43,41 @@ export function describeAccountLevel(level: AccountLevelReport, xpTotal: number)
     label: `等级 ${level.level}，累计 ${xpTotal} XP，本级进度 ${earned} / ${span}，再得 ${remaining} XP 升到 Lv ${level.level + 1}`,
   }
 }
+
+export interface LevelUpDescription {
+  from: number
+  to: number
+  /** Progress inside the old level before the session; null when it was not known. */
+  fromRatio: number | null
+  /** Progress inside the new level; null when unknown or at the highest level. */
+  toRatio: number | null
+  /** Sentence under the bar; null when the progress is unknown. */
+  detail: string | null
+}
+
+interface AccountLevelState {
+  level?: AccountLevelReport | null
+  xpTotal: number
+}
+
+/** The level-up shown with the learning gains: only a change the Server reported for this session. */
+export function describeLevelUp(
+  levelUp: { from: number, to: number } | null | undefined,
+  before: AccountLevelState | null,
+  current: AccountLevelState | null,
+): LevelUpDescription | null {
+  if (!levelUp || levelUp.to <= levelUp.from)
+    return null
+  // An overview for another level is stale and says nothing about this change.
+  const describe = (state: AccountLevelState | null, level: number) => (
+    state && isLevelShown(state.level) && state.level.level === level ? describeAccountLevel(state.level, state.xpTotal) : null
+  )
+  const reached = describe(current, levelUp.to)
+  return {
+    from: levelUp.from,
+    to: levelUp.to,
+    fromRatio: describe(before, levelUp.from)?.progress?.ratio ?? null,
+    toRatio: reached?.progress?.ratio ?? null,
+    detail: reached?.maxed ? '已达最高等级' : reached?.progress ? `再得 ${reached.progress.remaining} XP 即可升级` : null,
+  }
+}

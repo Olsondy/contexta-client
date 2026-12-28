@@ -3,7 +3,7 @@ import type { SessionChoicePresentation, SessionQuestionPresentation } from '@/d
 
 // The context passage, the question and its choices, shared by practice and the challenge page
 // (Client ADR 0044 §5). Answering, saving and navigation stay with the page.
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   question: SessionQuestionPresentation
   sourceLabel: string
   translationsOpen: boolean
@@ -16,13 +16,37 @@ const props = defineProps<{
   /** The context's frozen audio, or null when it has none. */
   audioId?: string | null
   audio: { id: string | null, status: 'idle' | 'loading' | 'playing' }
-}>()
+  /** False when an earlier result is shown again, so its marks do not replay. */
+  animateResult?: boolean
+}>(), { animateResult: true })
 
 const emit = defineEmits<{
   choose: [choiceId: string]
   toggleTranslations: []
   play: [audioAssetId: string]
 }>()
+
+const instance = getCurrentInstance()
+
+/** Distance from the top of this block to a choice, or null when it cannot be measured. */
+function measureChoice(choiceId: string): Promise<number | null> {
+  const index = props.question.choices.findIndex(choice => choice.id === choiceId)
+  if (index < 0)
+    return Promise.resolve(null)
+  return new Promise((resolve) => {
+    uni.createSelectorQuery()
+      .in(instance?.proxy)
+      .select('.question-body')
+      .boundingClientRect()
+      .select(`.choice-slot--${index}`)
+      .boundingClientRect()
+      .exec((rects: ({ top?: number } | null)[]) => {
+        const [body, slot] = rects ?? []
+        resolve(typeof body?.top === 'number' && typeof slot?.top === 'number' ? slot.top - body.top : null)
+      })
+  })
+}
+defineExpose({ measureChoice })
 
 function judgmentAriaLabel(choice: SessionChoicePresentation): string {
   if (!props.answered)
@@ -32,10 +56,18 @@ function judgmentAriaLabel(choice: SessionChoicePresentation): string {
     return selected ? `${choice.label}，你的选择，正确答案` : `${choice.label}，正确答案`
   return selected ? `${choice.label}，你的选择，错误` : choice.label
 }
+
+function judgmentMarkClass(choice: SessionChoicePresentation): string {
+  if (!props.answered || !props.animateResult)
+    return ''
+  if (choice.correct)
+    return 'animate-settle-in'
+  return props.selectedChoiceId === choice.id ? 'animate-head-shake' : ''
+}
 </script>
 
 <template>
-  <view id="answer-comparison">
+  <view id="answer-comparison" class="question-body">
     <view class="passage mt-ctxa-2 border-b border-ctxa-line border-b-solid px-[2px] pb-ctxa-6 pt-0">
       <view class="passage__meta min-h-[44px] flex items-center justify-between gap-ctxa-3">
         <text class="passage__source block min-w-0 flex-1 text-[12px] text-ctxa-accent-strong font-700 tracking-[0.08em]">
@@ -94,15 +126,16 @@ function judgmentAriaLabel(choice: SessionChoicePresentation): string {
       >
         <template v-if="question.questionType === 'true-false.v1'">
           <view
-            v-for="choice in question.choices"
+            v-for="(choice, index) in question.choices"
             :key="choice.id"
             class="judgment-option box-border h-[64px] w-[104px] flex cursor-pointer items-center justify-center rounded-ctxa-sm"
-            :class="{
+            :class="[`choice-slot--${index}`, {
+              'judgment-option--selected': !answered && selectedChoiceId === choice.id,
               'judgment-option--correct': answered && choice.correct,
               'judgment-option--incorrect': answered && selectedChoiceId === choice.id && !choice.correct,
               'judgment-option--dimmed': answered && !choice.correct && selectedChoiceId !== choice.id,
               'judgment-option--disabled': disabled,
-            }"
+            }]"
             role="button"
             :tabindex="disabled ? -1 : 0"
             :aria-disabled="disabled"
@@ -111,25 +144,29 @@ function judgmentAriaLabel(choice: SessionChoicePresentation): string {
             @tap="emit('choose', choice.id)"
           >
             <view class="judgment-option__ring box-border h-[48px] w-[48px] flex items-center justify-center border border-ctxa-line rounded-ctxa-round border-solid bg-transparent text-[20px] text-ctxa-ink-secondary" aria-hidden="true">
-              <view v-if="choice.id === 'true'" class="i-hugeicons-tick-01" />
-              <view v-else class="i-hugeicons-multiplication-sign" />
+              <view :class="judgmentMarkClass(choice)">
+                <view v-if="choice.id === 'true'" class="i-hugeicons-tick-01" />
+                <view v-else class="i-hugeicons-multiplication-sign" />
+              </view>
             </view>
           </view>
         </template>
         <template v-else>
-          <CtxaChoiceRow
-            v-for="(choice, index) in question.choices"
-            :key="choice.id"
-            :label="choice.label"
-            :hint="choice.translation"
-            :hint-visible="translationsOpen"
-            :marker="String.fromCharCode(65 + index)"
-            :selected="selectedChoiceId === choice.id"
-            :correct="answered && choice.correct"
-            :incorrect="answered && selectedChoiceId === choice.id && !choice.correct"
-            :disabled="disabled"
-            @click="emit('choose', choice.id)"
-          />
+          <!-- The slot, not the row, is measured: a pressed row is scaled. -->
+          <view v-for="(choice, index) in question.choices" :key="choice.id" :class="`choice-slot--${index}`">
+            <CtxaChoiceRow
+              :label="choice.label"
+              :hint="choice.translation"
+              :hint-visible="translationsOpen"
+              :marker="String.fromCharCode(65 + index)"
+              :selected="selectedChoiceId === choice.id"
+              :correct="answered && choice.correct"
+              :incorrect="answered && selectedChoiceId === choice.id && !choice.correct"
+              :disabled="disabled"
+              :animate-result="animateResult"
+              @click="emit('choose', choice.id)"
+            />
+          </view>
         </template>
       </view>
     </view>
@@ -156,6 +193,15 @@ function judgmentAriaLabel(choice: SessionChoicePresentation): string {
 
 .judgment-option--dimmed {
   opacity: 0.62;
+}
+
+.judgment-option__ring {
+  transition: transform 160ms var(--ctxa-ease), border-color 160ms var(--ctxa-ease);
+}
+
+.judgment-option--selected .judgment-option__ring {
+  border: 2px solid var(--ctxa-accent);
+  color: var(--ctxa-accent-strong);
 }
 
 .judgment-option--correct .judgment-option__ring {

@@ -87,9 +87,7 @@ page,
   --ctxa-toast-surface: #f3f4ef;
   --ctxa-toast-ink: #252825;
   --ctxa-toast-line: rgba(37, 40, 37, 0.09);
-  --ctxa-toast-positive-line: #b8d0bf;
   --ctxa-toast-positive: #306b50;
-  --ctxa-toast-negative-line: #dfc1b9;
   --ctxa-toast-negative: #93473e;
   --ctxa-shimmer: rgba(243, 244, 239, 0.16);
 
@@ -193,9 +191,7 @@ page,
   --ctxa-toast-surface: #2e312e;
   --ctxa-toast-ink: #f3f4ef;
   --ctxa-toast-line: rgba(243, 244, 239, 0.14);
-  --ctxa-toast-positive-line: #5f8a6f;
   --ctxa-toast-positive: #9adcbd;
-  --ctxa-toast-negative-line: #9a6c62;
   --ctxa-toast-negative: #f2b9ae;
   --ctxa-shimmer: rgba(251, 252, 250, 0.7);
 

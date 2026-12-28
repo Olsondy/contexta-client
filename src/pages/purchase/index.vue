@@ -466,6 +466,7 @@ watch(pageTitle, title => uni.setNavigationBarTitle({ title }))
 
     <CtxaBottomSheet :open="Boolean(granted)" title="开通成功" :subtitle="grantedText" @close="granted = null">
       <view class="flex flex-col gap-ctxa-4 pt-ctxa-2">
+        <CtxaSuccessMark :active="Boolean(granted)" />
         <view v-if="granted?.entitlement" class="flex flex-col gap-[8px] rounded-ctxa-md bg-ctxa-surface px-ctxa-4 py-ctxa-3">
           <view class="flex justify-between text-[14px]">
             <text class="text-ctxa-ink-tertiary">
@@ -557,7 +558,11 @@ watch(pageTitle, title => uni.setNavigationBarTitle({ title }))
 
 /* Plans stay on a neutral surface; the choice shows in the border and the radio mark (DESIGN.md). */
 .purchase-plan {
-  transition: border-color 160ms ease;
+  transition: transform 160ms var(--ctxa-ease), border-color 160ms ease;
+}
+
+.purchase-plan:active {
+  transform: scale(0.97);
 }
 
 .purchase-plan--on .purchase-plan__radio {
@@ -591,6 +596,10 @@ watch(pageTitle, title => uni.setNavigationBarTitle({ title }))
 @media (prefers-reduced-motion: reduce) {
   .purchase-top {
     animation: none;
+  }
+
+  .purchase-plan:active {
+    transform: none;
   }
 }
 </style>

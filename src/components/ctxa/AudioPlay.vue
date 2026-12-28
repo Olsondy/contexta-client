@@ -46,7 +46,7 @@ function onTap() {
 
 <template>
   <view
-    class="ctxa-audio-play h-[44px] w-[44px] flex flex-none items-center justify-center text-ctxa-accent-strong"
+    class="ctxa-audio-play ctxa-press h-[44px] w-[44px] flex flex-none items-center justify-center text-ctxa-accent-strong"
     role="button"
     tabindex="0"
     :aria-label="status === 'playing' || status === 'loading' ? `停止${label.slice(2)}` : label"
@@ -57,7 +57,7 @@ function onTap() {
     @touchend.stop="onTouchEnd"
     @touchcancel.stop="onTouchCancel"
   >
-    <view v-if="status === 'playing'" class="ctxa-audio-play__icon relative" :class="prominent ? 'h-[28px] w-[28px]' : 'h-[22px] w-[22px]'" aria-hidden="true">
+    <view v-if="status === 'playing'" class="ctxa-audio-play__icon ctxa-press__icon relative" :class="prominent ? 'h-[28px] w-[28px]' : 'h-[22px] w-[22px]'" aria-hidden="true">
       <view class="ctxa-audio-play__slice ctxa-audio-play__speaker absolute bottom-0 left-0 top-0 w-[64%] overflow-hidden">
         <view class="ctxa-audio-play__image i-hugeicons-volume-high absolute left-0 top-0" :class="prominent ? 'h-[28px] w-[28px]' : 'h-[22px] w-[22px]'" />
       </view>
@@ -68,7 +68,7 @@ function onTap() {
         <view class="ctxa-audio-play__image ctxa-audio-play__image--outer i-hugeicons-volume-high absolute left-0 top-0" :class="prominent ? 'h-[28px] w-[28px]' : 'h-[22px] w-[22px]'" />
       </view>
     </view>
-    <view v-else class="i-hugeicons-volume-high" :class="prominent ? 'h-[28px] w-[28px]' : 'h-[22px] w-[22px]'" aria-hidden="true" />
+    <view v-else class="ctxa-press__icon i-hugeicons-volume-high" :class="prominent ? 'h-[28px] w-[28px]' : 'h-[22px] w-[22px]'" aria-hidden="true" />
   </view>
 </template>
 

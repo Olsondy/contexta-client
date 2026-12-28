@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TodaySummary, TrainingEventReward, TrainingSession } from '@/data/learning'
+import type { AccountLevel, TodaySummary, TrainingEventReward, TrainingSession } from '@/data/learning'
 import type { BuddyBundle } from '@/domain/buddy/manifest'
 import type { GoalMomentLine } from '@/domain/daily-goal'
 import type { LearningQuestionV1, LearningWordTrack } from '@/domain/learning-content'
@@ -17,6 +17,7 @@ import { wordCardEntryUrl } from '@/composables/wordCardEntry'
 import navigation from '@/config/navigation'
 import { useBuddyData } from '@/data/buddy/facade'
 import { useLearningData } from '@/data/learning'
+import { describeLevelUp } from '@/domain/account-level'
 import { resolveBuddyPeekCorner } from '@/domain/buddy/motion'
 import { describeGoalMoment, GOAL_MOMENT_STAY_MS, shouldCelebrateDailyGoal } from '@/domain/daily-goal'
 import { describeWeekQuestions } from '@/domain/learning-activity'
@@ -31,6 +32,7 @@ import { getWordCardActionLabel } from '@/domain/word-card'
 import { isLockedWord } from '@/domain/wordbook-access'
 import { isWordbookId } from '@/domain/wordbooks'
 import { bootstrapApplication } from '@/services/application-bootstrap'
+import { playHaptic } from '@/services/haptics'
 import { createPracticeTimeReporter } from '@/services/practice-time-reporter'
 import { showToast } from '@/services/toast'
 import { openWordbookUnlock } from '@/services/wordbook-unlock'
@@ -154,6 +156,18 @@ const uiStatus = ref<UiStatus>('loading')
 const contentArrivalKey = computed(() => `${trainingSession.value?.sessionId}:${trainingSession.value?.questionNumber}:${viewStage.value}`)
 const savingAnswer = ref(false)
 const advancingSession = ref(false)
+// Shown as selected from the tap until the save settles; the result itself waits for the confirmed event.
+const pendingChoiceId = ref<string | null>(null)
+// Marks move only for the answer just given, not when an earlier result is shown again.
+const resultFresh = ref(false)
+const answerAnnouncement = ref('')
+interface QuestionBodyRef { measureChoice: (choiceId: string) => Promise<number | null> }
+const practiceHeader = ref<{ prepareShift: (distance: number) => Promise<(() => void) | null>, releaseRoom: () => void } | null>(null)
+// Both sit inside the keyed content loop, where a template ref is an array.
+const questionBody = ref<QuestionBodyRef | QuestionBodyRef[] | null>(null)
+const questionProbe = ref<QuestionBodyRef | QuestionBodyRef[] | null>(null)
+// While an answer saves, a hidden copy with the translations open tells how far they will push the choice.
+const probingTranslations = ref(false)
 const savingBookmark = ref(false)
 // Shown at once on tap; the server answer replaces it, a failure restores the previous state.
 const pendingBookmark = ref<{ word: string, saved: boolean } | null>(null)
@@ -167,9 +181,13 @@ let xpGainId = 0
 let goalCelebrationId = 0
 let goalFeedbackUntil = 0
 let goalCelebrationTimer: ReturnType<typeof setTimeout> | undefined
+let goalHapticTimer: ReturnType<typeof setTimeout> | undefined
 // The ring's bounce: 380ms of filling, then 420ms. Cleared afterwards so a remounted question view
 // (e.g. back from 深入解析) never bounces again.
 const GOAL_BOUNCE_MS = 800
+const GOAL_FILL_MS = 380
+// A reveal never waits longer than this for its measurement; without one it simply opens.
+const MEASURE_LIMIT_MS = 200
 let resolveSkipConfirmation: ((confirmed: boolean) => void) | undefined
 
 function isReleaseRevoked(error: unknown): boolean {
@@ -222,6 +240,11 @@ function celebrateDailyGoal(reward: TrainingEventReward | null) {
   goalCelebrationTimer = setTimeout(() => {
     goalCelebration.value = null
   }, GOAL_BOUNCE_MS)
+  clearTimeout(goalHapticTimer)
+  goalHapticTimer = setTimeout(() => {
+    if (pageActive.value)
+      playHaptic('milestone')
+  }, GOAL_FILL_MS)
   const line: GoalMomentLine | null = goalPlan.value
     ? { line: '今天的目标，达成啦。', detail: '三项都完成了 · 按你的节奏继续' }
     : reward ? describeGoalMoment(reward.daily) : null
@@ -311,6 +334,8 @@ const previousQuestionDisabled = computed(() => (
 const sessionQuestionTotal = computed(() => trainingSession.value?.questionTotal ?? wordTrack.value?.questionTotal ?? 1)
 const atLastQuestion = computed(() => questionNumber.value >= sessionQuestionTotal.value)
 const selectedChoiceId = computed(() => {
+  if (pendingChoiceId.value !== null)
+    return pendingChoiceId.value
   const answer = currentQuestionState.value?.selectedAnswer
   if (answer && 'selectedOptionId' in answer)
     return answer.selectedOptionId
@@ -368,6 +393,7 @@ const questionReportSubtitle = computed(() => `${wordTrack.value?.word ?? ''} ·
 onUnload(() => {
   clearTimeout(xpGainTimer)
   clearTimeout(goalCelebrationTimer)
+  clearTimeout(goalHapticTimer)
 })
 
 let pageVisible = true
@@ -444,6 +470,20 @@ const completionSummary = computed(() => {
     growth,
   })
 })
+
+// The level this session started from, so the old level's bar can fill before the new one shows.
+const startingLevel = ref<{ sessionId: string, level: AccountLevel, xpTotal: number } | null>(null)
+function rememberStartingLevel() {
+  const sessionId = trainingSession.value?.sessionId
+  const growth = learningSnapshot.value.growth
+  if (sessionId && growth?.level && startingLevel.value?.sessionId !== sessionId)
+    startingLevel.value = { sessionId, level: { ...growth.level }, xpTotal: growth.xpTotal }
+}
+const completionLevelUp = computed(() => describeLevelUp(
+  completionReward.value?.sessionLevelUp,
+  startingLevel.value?.sessionId === trainingSession.value?.sessionId ? startingLevel.value : null,
+  learningSnapshot.value.growth,
+))
 
 /** The last seven days are optional: without them the dialog simply leaves the record out. */
 function openGoalInfo() {
@@ -690,6 +730,10 @@ async function chooseContext(choiceId: string) {
     return
 
   savingAnswer.value = true
+  pendingChoiceId.value = choiceId
+  answerAnnouncement.value = ''
+  probingTranslations.value = !translationsOpen.value
+  rememberStartingLevel()
   await timeReporter.pause().catch(reportTimeError)
   const awardOwner = medals.getAccountId()
   try {
@@ -698,6 +742,7 @@ async function chooseContext(choiceId: string) {
         ? { value: choiceId === 'true' }
         : { choiceId },
     )
+    pendingChoiceId.value = null
     trainingSession.value = outcome.session
     rememberEventOutcome(outcome, awardOwner)
     showCorrectAnswerXp(outcome)
@@ -706,13 +751,13 @@ async function chooseContext(choiceId: string) {
       const correct = answered.state === 'answeredCorrect'
       const answerLabel = question.value?.questionType === 'true-false.v1'
         ? correctChoice.value?.label
-        : correctAnswerLabel.value
-      showToast(correct ? '答对了！' : `答错了，正确答案：${answerLabel}！`, correct ? 'success' : 'error', correct ? 2200 : 4000, 'center', {
-        outlined: question.value?.questionType === 'true-false.v1',
-      })
+        : `${correctAnswerLabel.value} ${correctChoice.value?.label ?? ''}`
+      resultFresh.value = true
+      answerAnnouncement.value = correct ? '答对了' : `答错了，正确答案：${answerLabel}`
+      playHaptic(correct ? 'correct' : 'incorrect')
     }
     celebrateDailyGoal(outcome.reward)
-    await setTranslationsVisible(true)
+    await openTranslationsInPlace(choiceId)
   }
   catch (error) {
     if (isReleaseRevoked(error)) {
@@ -727,9 +772,36 @@ async function chooseContext(choiceId: string) {
     showToast('答案没有保存，请重试', 'error')
   }
   finally {
+    pendingChoiceId.value = null
+    probingTranslations.value = false
     savingAnswer.value = false
     syncGoalTime()
   }
+}
+
+function measureChoice(target: QuestionBodyRef | QuestionBodyRef[] | null, choiceId: string) {
+  const body = Array.isArray(target) ? target[0] : target
+  return body ? body.measureChoice(choiceId) : Promise.resolve(null)
+}
+
+/** Opens the translations under their text while the choice just tapped keeps its place on screen. */
+async function openTranslationsInPlace(choiceId: string) {
+  if (translationsOpen.value)
+    return
+  const prepare = async () => {
+    const [before, after] = await Promise.all([measureChoice(questionBody.value, choiceId), measureChoice(questionProbe.value, choiceId)])
+    const distance = before === null || after === null ? 0 : Math.round(after - before)
+    return distance > 0 && practiceHeader.value ? practiceHeader.value.prepareShift(distance) : null
+  }
+  const shift = await Promise.race([
+    prepare().catch(() => null),
+    new Promise<null>(resolve => setTimeout(resolve, MEASURE_LIMIT_MS, null)),
+  ])
+  // The learner may have opened them by hand meanwhile.
+  if (translationsOpen.value)
+    return
+  shift?.()
+  translationsOpen.value = true
 }
 
 async function revealAnswer() {
@@ -737,6 +809,7 @@ async function revealAnswer() {
     return
 
   savingAnswer.value = true
+  rememberStartingLevel()
   await timeReporter.pause().catch(reportTimeError)
   const awardOwner = medals.getAccountId()
   try {
@@ -767,6 +840,8 @@ async function revealAnswer() {
 function resetQuestionView() {
   clearTimeout(xpGainTimer)
   xpGain.value = null
+  resultFresh.value = false
+  answerAnnouncement.value = ''
   viewStage.value = 'question'
   translationsOpen.value = hasAnswer.value
 }
@@ -816,10 +891,7 @@ async function nextQuestion() {
     resetQuestionView()
     if (nextSession.completed && atLastQuestion.value) {
       showCompletion()
-      return
     }
-
-    showToast(`第 ${nextSession.questionNumber} 题`)
   }
   catch (error) {
     if (isReleaseRevoked(error)) {
@@ -858,8 +930,10 @@ function confirmSkip() {
 }
 
 function showMoreExplanation() {
-  if (hasAnswer.value)
-    viewStage.value = 'more-explanation'
+  if (!hasAnswer.value)
+    return
+  resultFresh.value = false
+  viewStage.value = 'more-explanation'
 }
 
 function toggleTranslations() {
@@ -867,6 +941,8 @@ function toggleTranslations() {
 }
 
 async function setTranslationsVisible(visible: boolean) {
+  if (!visible)
+    practiceHeader.value?.releaseRoom()
   translationsOpen.value = visible
 }
 
@@ -1042,6 +1118,7 @@ function navigateFromSession(id: PrimaryNavId) {
 
         <CtxaPracticeHeader
           v-else-if="wordTrack && question"
+          ref="practiceHeader"
           :word="wordTrack.word"
           :phonetics="wordTrack.phonetics"
           :audio="{ id: audio.state.id, status: audio.state.status }"
@@ -1100,7 +1177,7 @@ function navigateFromSession(id: PrimaryNavId) {
                   </text>
                 </view>
                 <view v-if="goalPlan?.enabled && goalPlanOverview" class="min-h-[44px] min-w-[44px] flex items-center justify-center" role="button" tabindex="0" :aria-label="`${goalPlanOverview.label}，查看进度`" @tap="openGoalInfo">
-                  <CtxaGoalRing :ratio="goalPlanOverview.percentage / 100" :reached="goalPlanOverview.state === 'reached'" :size="20" :stroke="2.5" />
+                  <CtxaGoalRing :ratio="goalPlanOverview.percentage / 100" :reached="goalPlanOverview.state === 'reached'" :size="20" :stroke="2.5" :celebrate="goalCelebration" />
                 </view>
                 <CtxaDailyGoal
                   v-else-if="!goalPlan && todayDaily"
@@ -1109,8 +1186,9 @@ function navigateFromSession(id: PrimaryNavId) {
                   @open="openGoalInfo"
                 />
               </view>
-              <view data-animate style="--stagger: 1">
+              <view class="relative" data-animate style="--stagger: 1">
                 <CtxaQuestionBody
+                  ref="questionBody"
                   :question="question"
                   :source-label="`${practiceLabel} · ${question.source}`"
                   :translations-open="translationsOpen"
@@ -1120,10 +1198,24 @@ function navigateFromSession(id: PrimaryNavId) {
                   :disabled="hasAnswer || savingAnswer || advancingSession"
                   :audio-id="currentQuestionState?.context.audioAssetId ?? null"
                   :audio="{ id: audio.state.id, status: audio.state.status }"
+                  :animate-result="resultFresh"
                   @choose="chooseContext"
                   @toggle-translations="toggleTranslations"
                   @play="audio.play($event)"
                 />
+                <view v-if="probingTranslations" class="pointer-events-none invisible absolute left-0 right-0 top-0 h-0 overflow-hidden" aria-hidden="true">
+                  <CtxaQuestionBody
+                    ref="questionProbe"
+                    :question="question"
+                    :source-label="`${practiceLabel} · ${question.source}`"
+                    translations-open
+                    :selected-choice-id="null"
+                    :answered="false"
+                    disabled
+                    :audio-id="currentQuestionState?.context.audioAssetId ?? null"
+                    :audio="{ id: null, status: 'idle' }"
+                  />
+                </view>
               </view>
             </view>
             <view v-else class="explanation-page min-h-screen px-[20px] pb-[calc(118px+env(safe-area-inset-bottom))]" data-animate style="--stagger: 0">
@@ -1193,6 +1285,9 @@ function navigateFromSession(id: PrimaryNavId) {
         <view class="sr-only" aria-live="polite">
           {{ goalAnnouncement }}
         </view>
+        <view class="sr-only" aria-live="polite">
+          {{ answerAnnouncement }}
+        </view>
 
         <template v-if="goalMoment && uiStatus === 'ready'">
           <view
@@ -1236,6 +1331,7 @@ function navigateFromSession(id: PrimaryNavId) {
         :returning="returningToWordCard"
         :next-label="completionActionLabel"
         :next-loading="completionProgressLoading"
+        :level-up="completionLevelUp"
         @close="closeCompletion"
         @return="returnToWordCard"
         @again="practiceAgain"

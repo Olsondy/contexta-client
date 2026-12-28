@@ -308,6 +308,7 @@ onShow(() => void loadEntitlements())
 
     <CtxaBottomSheet :open="sheetOpen" title="兑换成功" :subtitle="successText" @close="closeSheet">
       <view class="flex flex-col gap-ctxa-4 pt-ctxa-2">
+        <CtxaSuccessMark :active="sheetOpen" />
         <view v-if="redeemed" class="flex flex-col gap-[8px] rounded-ctxa-md bg-ctxa-surface px-ctxa-4 py-ctxa-3">
           <view class="flex justify-between text-[14px]">
             <text class="text-ctxa-ink-tertiary">

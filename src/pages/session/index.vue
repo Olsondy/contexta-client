@@ -1049,7 +1049,7 @@ function navigateFromSession(id: PrimaryNavId) {
           reset-key="loading"
           @back="goBack"
         >
-          <CtxaQuestionSkeleton :label="`${practiceLabel}加载中`" />
+          <CtxaQuestionSkeleton progress :label="`${practiceLabel}加载中`" />
         </CtxaPracticeHeader>
 
         <template v-else-if="uiStatus === 'error'">

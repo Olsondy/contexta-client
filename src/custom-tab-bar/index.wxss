@@ -48,10 +48,10 @@
  */
 .ctxa-tab-bar__dot { position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 2px; opacity: 0; transform: scale(0); transition: opacity 180ms ease, transform 260ms cubic-bezier(.34, 1.56, .64, 1); }
 .ctxa-tab-bar__item--selected .ctxa-tab-bar__dot { opacity: 1; transform: scale(1); }
-.ctxa-tab-bar__item--popping .ctxa-tab-bar__icon { animation: ctxa-tab-select 320ms cubic-bezier(.34, 1.56, .64, 1); }
+.ctxa-tab-bar__item--popping .ctxa-tab-bar__icon { animation: ctxa-tab-select 180ms cubic-bezier(.34, 1.56, .64, 1); }
 @keyframes ctxa-tab-select {
   0% { transform: scale(.82); }
-  55% { transform: scale(1.12); }
+  55% { transform: scale(1.08); }
   100% { transform: scale(1); }
 }
 .ctxa-tab-bar--shortcut .ctxa-tab-bar__item { flex: 0 0 20%; }

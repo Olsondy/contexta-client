@@ -206,6 +206,28 @@ function createLocalId(): string {
   })
 }
 
+/** Leaves room under the WeChat limit of 10 parallel requests for the other home resources. */
+const RELEASE_ITEM_CONCURRENCY = 6
+
+/** Runs the operation over every item in parallel; the first failure stops further items from starting. */
+async function forEachConcurrently<Item>(items: Item[], limit: number, operation: (item: Item, index: number) => Promise<void>) {
+  let next = 0
+  let failed = false
+  async function work() {
+    while (!failed && next < items.length) {
+      const index = next++
+      try {
+        await operation(items[index]!, index)
+      }
+      catch (error) {
+        failed = true
+        throw error
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, work))
+}
+
 export function createRemoteLearningRepository(
   transport: LearningRemoteTransport = createUnconfiguredLearningRemoteTransport(),
   options: RemoteLearningRepositoryOptions = {},
@@ -269,6 +291,26 @@ export function createRemoteLearningRepository(
     return learningStateCache
   }
 
+  const pendingReleaseItems = new Map<string, Promise<LearningWordTrack>>()
+
+  /** A published Release never changes, so an item already read from it is reused. */
+  function loadReleaseItem(releaseId: string, releaseItemId: string): Promise<LearningWordTrack> {
+    const cached = tracksCache.find(track => (
+      track.releaseItemId === releaseItemId && track.releaseId === releaseId && track.availability !== 'revoked'
+    ))
+    if (cached)
+      return Promise.resolve(cached)
+    const pending = pendingReleaseItems.get(releaseItemId)
+    if (pending)
+      return pending
+    const request = transport.request<ServerOperationResponse<'getReleaseItem'>>({
+      method: 'GET',
+      path: LEARNING_API_PATHS.releaseItem(releaseItemId),
+    }).then(mapRemoteReleaseItem).finally(() => pendingReleaseItems.delete(releaseItemId))
+    pendingReleaseItems.set(releaseItemId, request)
+    return request
+  }
+
   async function listTracks(wordbookId?: string): Promise<LearningWordTrack[]> {
     const wordbooks = wordbooksCache.length ? wordbooksCache : await loadWordbooks()
     const targets = wordbooks.filter(item => (
@@ -285,7 +327,9 @@ export function createRemoteLearningRepository(
           path: LEARNING_API_PATHS.releaseItems(wordbook.id),
           query: { limit: '100', ...(cursor ? { cursor } : {}) },
         })
-        for (const summary of page.items) {
+        // Kept by index so parallel reads cannot change the order of the Release.
+        const results: Array<{ track: LearningWordTrack } | { locked: LockedWord }> = []
+        await forEachConcurrently(page.items, RELEASE_ITEM_CONCURRENCY, async (summary, index) => {
           const senses = mapRemoteSenses(summary.senses)
           const lockedWord: LockedWord = {
             wordbookId: wordbook.id,
@@ -300,22 +344,25 @@ export function createRemoteLearningRepository(
           }
           // Locked words never load their card: the Server refuses it without an entitlement.
           if (trialOnly && summary.access === 'paid') {
-            locked.push(lockedWord)
-            continue
+            results[index] = { locked: lockedWord }
+            return
           }
           try {
-            const item = await transport.request<ServerOperationResponse<'getReleaseItem'>>({
-              method: 'GET',
-              path: LEARNING_API_PATHS.releaseItem(summary.releaseItemId),
-            })
-            loaded.push({ ...mapRemoteReleaseItem(item), position: summary.position })
+            const track = await loadReleaseItem(page.releaseId, summary.releaseItemId)
+            results[index] = { track: { ...track, position: summary.position } }
           }
           catch (error) {
             // An entitlement can end between the wordbook list and this read.
             if (!isAccessRequiredError(error))
               throw error
-            locked.push(lockedWord)
+            results[index] = { locked: lockedWord }
           }
+        })
+        for (const result of results) {
+          if ('track' in result)
+            loaded.push(result.track)
+          else
+            locked.push(result.locked)
         }
         cursor = page.nextCursor ?? undefined
       } while (cursor)

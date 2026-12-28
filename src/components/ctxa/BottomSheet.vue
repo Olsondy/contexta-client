@@ -227,6 +227,7 @@ onUnmounted(() => {
 // touchmove only writes view-layer styles, never calls back into Vue/setData.
 var RETURN_DURATION = 220
 var EXIT_DURATION = 220
+var RETURN_VELOCITY = 0.2
 var EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 var EXIT_EASING = 'cubic-bezier(0.4, 0, 1, 1)'
 
@@ -417,7 +418,9 @@ function touchend(event, owner) {
   update(event, touch, owner, state)
   var threshold = Math.max(64, Math.min(120, state.height * 0.25))
   var velocity = event.timeStamp - state.lastMoveTime <= 80 ? state.velocity : 0
+  // Pushing back up before letting go means the learner changed their mind.
   var dismiss = state.axis === 'y'
+    && velocity > -RETURN_VELOCITY
     && (state.offset >= threshold || (state.offset >= 24 && velocity >= 0.65))
   if (!dismiss) {
     restore(owner, state, false)
@@ -489,7 +492,15 @@ module.exports = {
       </view>
 
       <view class="min-h-[52px] flex flex-none items-center justify-between gap-ctxa-4">
-        <view class="min-w-0 flex flex-col gap-ctxa-1">
+        <!-- The title drags too; the close button stays outside so its tap is never swallowed. -->
+        <view
+          class="min-h-[52px] min-w-0 flex flex-1 flex-col justify-center gap-ctxa-1"
+          :data-drag-settings="dragSettings"
+          @touchstart="sheetDrag.touchstart"
+          @touchmove.stop.prevent="sheetDrag.touchmove"
+          @touchend="sheetDrag.touchend"
+          @touchcancel="sheetDrag.touchcancel"
+        >
           <text class="overflow-wrap-anywhere text-[23px] text-ctxa-ink font-700 leading-[1.3] tracking-[-0.03em]">
             {{ title }}
           </text>

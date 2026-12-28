@@ -90,7 +90,7 @@ src/
 - 强调色原色不直接承载小字、按钮文字和焦点；这些角色使用满足对比度的 `--ctxa-accent`、`--ctxa-accent-strong` 或 `--ctxa-ink`。
 - 正向和错误色仅用于状态反馈，并同时配合文字、图标或形状变化。
 - 图标使用 UnoCSS 提供的 Iconify 集合，默认使用 Hugeicons；缺少语义与视觉都合适的图标时，Bootstrap Icons（`bi`）只作最后备选。同一组件或状态组优先保持同一图标族与一致笔画密度。底部一级导航与收藏心形固定使用 Phosphor regular / fill 状态对；该例外不改变其他界面的默认选型。Carbon 当前未安装。不使用 emoji 或 Unicode 字符充当界面图标。
-- 一级导航使用 Phosphor `heart`、`target`、`user` 与 Hugeicons `biceps-flexed` 的 regular / fill 本地 PNG。悬浮栏高 64px、图标 23px、触控高 48px，以实心图标、强调色与 4px 圆点表达状态，不使用滑动背景，不显示常驻文字标签但保留可访问名称。只有主动点击的实例以 320ms 弹跳（`popIndex`），缓存页恢复直接显示；弹跳与正文景深退场并行，路由等待两者完成，不串联两段延迟。练习图标 `biceps-flexed` 的选中态来自 `resources/icons/biceps-flexed-fill.svg`。
+- 一级导航使用 Phosphor `heart`、`target`、`user` 与 Hugeicons `biceps-flexed` 的 regular / fill 本地 PNG。悬浮栏高 64px、图标 23px、触控高 48px，以实心图标、强调色与 4px 圆点表达状态，不使用滑动背景，不显示常驻文字标签但保留可访问名称。只有主动点击的实例以 180ms 弹跳（`popIndex`），缓存页恢复直接显示；弹跳与正文景深退场并行，路由等待两者完成，不串联两段延迟。练习图标 `biceps-flexed` 的选中态来自 `resources/icons/biceps-flexed-fill.svg`。
 - H5 最大宽度、安全区和外层舞台由共享布局控制，不扩展桌面导航。
 
 ### 字体资源

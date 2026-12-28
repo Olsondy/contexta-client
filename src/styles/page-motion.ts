@@ -1,6 +1,6 @@
 /** Shared by UnoCSS and the lifecycle controller; milliseconds are kept in one place. */
 export const pageMotion = {
-  first: { enter: 450, layer: 480, stagger: 50, exit: 300, blur: 16, distance: 12, scale: 0.98, layerBlur: 12, layerDistance: 16, layerScale: 0.97 },
+  first: { enter: 450, layer: 480, stagger: 50, exit: 200, blur: 16, distance: 12, scale: 0.98, layerBlur: 12, layerDistance: 16, layerScale: 0.97 },
   repeat: { enter: 220, layer: 240, stagger: 20, exit: 160, blur: 5, distance: 4, scale: 0.995, layerBlur: 4, layerDistance: 6, layerScale: 0.99 },
 } as const
 

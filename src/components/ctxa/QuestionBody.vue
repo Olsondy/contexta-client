@@ -26,28 +26,6 @@ const emit = defineEmits<{
   play: [audioAssetId: string]
 }>()
 
-const instance = getCurrentInstance()
-
-/** Distance from the top of this block to a choice, or null when it cannot be measured. */
-function measureChoice(choiceId: string): Promise<number | null> {
-  const index = props.question.choices.findIndex(choice => choice.id === choiceId)
-  if (index < 0)
-    return Promise.resolve(null)
-  return new Promise((resolve) => {
-    uni.createSelectorQuery()
-      .in(instance?.proxy)
-      .select('.question-body')
-      .boundingClientRect()
-      .select(`.choice-slot--${index}`)
-      .boundingClientRect()
-      .exec((rects: ({ top?: number } | null)[]) => {
-        const [body, slot] = rects ?? []
-        resolve(typeof body?.top === 'number' && typeof slot?.top === 'number' ? slot.top - body.top : null)
-      })
-  })
-}
-defineExpose({ measureChoice })
-
 function judgmentAriaLabel(choice: SessionChoicePresentation): string {
   if (!props.answered)
     return choice.label
@@ -67,7 +45,7 @@ function judgmentMarkClass(choice: SessionChoicePresentation): string {
 </script>
 
 <template>
-  <view id="answer-comparison" class="question-body">
+  <view id="answer-comparison">
     <view class="passage mt-ctxa-2 border-b border-ctxa-line border-b-solid px-[2px] pb-ctxa-6 pt-0">
       <view class="passage__meta min-h-[44px] flex items-center justify-between gap-ctxa-3">
         <text class="passage__source block min-w-0 flex-1 text-[12px] text-ctxa-accent-strong font-700 tracking-[0.08em]">
@@ -126,16 +104,16 @@ function judgmentMarkClass(choice: SessionChoicePresentation): string {
       >
         <template v-if="question.questionType === 'true-false.v1'">
           <view
-            v-for="(choice, index) in question.choices"
+            v-for="choice in question.choices"
             :key="choice.id"
             class="judgment-option box-border h-[64px] w-[104px] flex cursor-pointer items-center justify-center rounded-ctxa-sm"
-            :class="[`choice-slot--${index}`, {
+            :class="{
               'judgment-option--selected': !answered && selectedChoiceId === choice.id,
               'judgment-option--correct': answered && choice.correct,
               'judgment-option--incorrect': answered && selectedChoiceId === choice.id && !choice.correct,
               'judgment-option--dimmed': answered && !choice.correct && selectedChoiceId !== choice.id,
               'judgment-option--disabled': disabled,
-            }]"
+            }"
             role="button"
             :tabindex="disabled ? -1 : 0"
             :aria-disabled="disabled"
@@ -152,21 +130,20 @@ function judgmentMarkClass(choice: SessionChoicePresentation): string {
           </view>
         </template>
         <template v-else>
-          <!-- The slot, not the row, is measured: a pressed row is scaled. -->
-          <view v-for="(choice, index) in question.choices" :key="choice.id" :class="`choice-slot--${index}`">
-            <CtxaChoiceRow
-              :label="choice.label"
-              :hint="choice.translation"
-              :hint-visible="translationsOpen"
-              :marker="String.fromCharCode(65 + index)"
-              :selected="selectedChoiceId === choice.id"
-              :correct="answered && choice.correct"
-              :incorrect="answered && selectedChoiceId === choice.id && !choice.correct"
-              :disabled="disabled"
-              :animate-result="animateResult"
-              @click="emit('choose', choice.id)"
-            />
-          </view>
+          <CtxaChoiceRow
+            v-for="(choice, index) in question.choices"
+            :key="choice.id"
+            :label="choice.label"
+            :hint="choice.translation"
+            :hint-visible="translationsOpen"
+            :marker="String.fromCharCode(65 + index)"
+            :selected="selectedChoiceId === choice.id"
+            :correct="answered && choice.correct"
+            :incorrect="answered && selectedChoiceId === choice.id && !choice.correct"
+            :disabled="disabled"
+            :animate-result="animateResult"
+            @click="emit('choose', choice.id)"
+          />
         </template>
       </view>
     </view>

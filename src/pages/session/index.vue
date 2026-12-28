@@ -161,13 +161,7 @@ const pendingChoiceId = ref<string | null>(null)
 // Marks move only for the answer just given, not when an earlier result is shown again.
 const resultFresh = ref(false)
 const answerAnnouncement = ref('')
-interface QuestionBodyRef { measureChoice: (choiceId: string) => Promise<number | null> }
-const practiceHeader = ref<{ prepareShift: (distance: number) => Promise<(() => void) | null>, releaseRoom: () => void } | null>(null)
-// Both sit inside the keyed content loop, where a template ref is an array.
-const questionBody = ref<QuestionBodyRef | QuestionBodyRef[] | null>(null)
-const questionProbe = ref<QuestionBodyRef | QuestionBodyRef[] | null>(null)
-// While an answer saves, a hidden copy with the translations open tells how far they will push the choice.
-const probingTranslations = ref(false)
+const practiceHeader = ref<{ revealAboveDock: (end: number) => Promise<void> } | null>(null)
 const savingBookmark = ref(false)
 // Shown at once on tap; the server answer replaces it, a failure restores the previous state.
 const pendingBookmark = ref<{ word: string, saved: boolean } | null>(null)
@@ -187,7 +181,6 @@ let goalHapticTimer: ReturnType<typeof setTimeout> | undefined
 const GOAL_BOUNCE_MS = 800
 const GOAL_FILL_MS = 380
 // A reveal never waits longer than this for its measurement; without one it simply opens.
-const MEASURE_LIMIT_MS = 200
 let resolveSkipConfirmation: ((confirmed: boolean) => void) | undefined
 
 function isReleaseRevoked(error: unknown): boolean {
@@ -732,7 +725,6 @@ async function chooseContext(choiceId: string) {
   savingAnswer.value = true
   pendingChoiceId.value = choiceId
   answerAnnouncement.value = ''
-  probingTranslations.value = !translationsOpen.value
   rememberStartingLevel()
   await timeReporter.pause().catch(reportTimeError)
   const awardOwner = medals.getAccountId()
@@ -757,7 +749,7 @@ async function chooseContext(choiceId: string) {
       playHaptic(correct ? 'correct' : 'incorrect')
     }
     celebrateDailyGoal(outcome.reward)
-    await openTranslationsInPlace(choiceId)
+    showResult()
   }
   catch (error) {
     if (isReleaseRevoked(error)) {
@@ -773,35 +765,34 @@ async function chooseContext(choiceId: string) {
   }
   finally {
     pendingChoiceId.value = null
-    probingTranslations.value = false
     savingAnswer.value = false
     syncGoalTime()
   }
 }
 
-function measureChoice(target: QuestionBodyRef | QuestionBodyRef[] | null, choiceId: string) {
-  const body = Array.isArray(target) ? target[0] : target
-  return body ? body.measureChoice(choiceId) : Promise.resolve(null)
+/** Opens the translations, then scrolls until every choice shows. Only a view change: it never fails the saved answer. */
+function showResult() {
+  translationsOpen.value = true
+  revealChoices().catch(() => {})
 }
 
-/** Opens the translations under their text while the choice just tapped keeps its place on screen. */
-async function openTranslationsInPlace(choiceId: string) {
-  if (translationsOpen.value)
-    return
-  const prepare = async () => {
-    const [before, after] = await Promise.all([measureChoice(questionBody.value, choiceId), measureChoice(questionProbe.value, choiceId)])
-    const distance = before === null || after === null ? 0 : Math.round(after - before)
-    return distance > 0 && practiceHeader.value ? practiceHeader.value.prepareShift(distance) : null
-  }
-  const shift = await Promise.race([
-    prepare().catch(() => null),
-    new Promise<null>(resolve => setTimeout(resolve, MEASURE_LIMIT_MS, null)),
-  ])
-  // The learner may have opened them by hand meanwhile.
-  if (translationsOpen.value)
-    return
-  shift?.()
-  translationsOpen.value = true
+/** The choices end the question block, so its bottom edge must clear the dock. */
+async function revealChoices() {
+  const key = contentArrivalKey.value
+  await nextTick()
+  const end = await new Promise<number | null>((resolve) => {
+    uni.createSelectorQuery()
+      .select('.exam-page')
+      .boundingClientRect()
+      .select('.exam-question')
+      .boundingClientRect()
+      .exec((rects: ({ top?: number, bottom?: number } | null)[]) => {
+        const [page, body] = rects ?? []
+        resolve(typeof page?.top === 'number' && typeof body?.bottom === 'number' ? body.bottom - page.top : null)
+      })
+  })
+  if (end !== null && key === contentArrivalKey.value)
+    await practiceHeader.value?.revealAboveDock(end)
 }
 
 async function revealAnswer() {
@@ -817,7 +808,7 @@ async function revealAnswer() {
     trainingSession.value = outcome.session
     rememberEventOutcome(outcome, awardOwner)
     celebrateDailyGoal(outcome.reward)
-    await setTranslationsVisible(true)
+    showResult()
   }
   catch (error) {
     if (isReleaseRevoked(error)) {
@@ -937,13 +928,7 @@ function showMoreExplanation() {
 }
 
 function toggleTranslations() {
-  void setTranslationsVisible(!translationsOpen.value)
-}
-
-async function setTranslationsVisible(visible: boolean) {
-  if (!visible)
-    practiceHeader.value?.releaseRoom()
-  translationsOpen.value = visible
+  translationsOpen.value = !translationsOpen.value
 }
 
 function backToAnswerComparison() {
@@ -1186,9 +1171,8 @@ function navigateFromSession(id: PrimaryNavId) {
                   @open="openGoalInfo"
                 />
               </view>
-              <view class="relative" data-animate style="--stagger: 1">
+              <view class="exam-question" data-animate style="--stagger: 1">
                 <CtxaQuestionBody
-                  ref="questionBody"
                   :question="question"
                   :source-label="`${practiceLabel} · ${question.source}`"
                   :translations-open="translationsOpen"
@@ -1203,19 +1187,6 @@ function navigateFromSession(id: PrimaryNavId) {
                   @toggle-translations="toggleTranslations"
                   @play="audio.play($event)"
                 />
-                <view v-if="probingTranslations" class="pointer-events-none invisible absolute left-0 right-0 top-0 h-0 overflow-hidden" aria-hidden="true">
-                  <CtxaQuestionBody
-                    ref="questionProbe"
-                    :question="question"
-                    :source-label="`${practiceLabel} · ${question.source}`"
-                    translations-open
-                    :selected-choice-id="null"
-                    :answered="false"
-                    disabled
-                    :audio-id="currentQuestionState?.context.audioAssetId ?? null"
-                    :audio="{ id: null, status: 'idle' }"
-                  />
-                </view>
               </view>
             </view>
             <view v-else class="explanation-page min-h-screen px-[20px] pb-[calc(118px+env(safe-area-inset-bottom))]" data-animate style="--stagger: 0">

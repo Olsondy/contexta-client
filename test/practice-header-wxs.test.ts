@@ -37,7 +37,7 @@ function createOwner() {
   }
 }
 
-const geo = { top: 50, width: 390, viewport: 800, capsuleLeft: 296, base: 28, natural: 120, reducedMotion: false, seq: 0, hold: -1 }
+const geo = { top: 50, width: 390, viewport: 800, capsuleLeft: 296, base: 28, natural: 120, reducedMotion: false, seq: 0 }
 const WORD = '.ctxa-practice-header__word'
 const ACTIONS = '.ctxa-practice-header__actions'
 const SURFACE = '.ctxa-practice-header__surface'
@@ -162,19 +162,6 @@ describe('practice header WXS module', () => {
     scroll(50)
     expect(styles[WORD].transform).toContain('scale(0.75)')
     expect(styles[WORD].transition).toBe('none')
-  })
-
-  it('keeps the content where an in-place reveal put it and finishes the header at the nearer end', () => {
-    const { header, owner, scroll, styles, callMethod } = setup({ hold: 30 })
-    scroll(30)
-    expect(styles[WORD].transform).toBe('translate3d(0px, 0px, 0) scale(1)')
-    header.touchstart({}, owner)
-    header.touchend({}, owner)
-    expect(callMethod).not.toHaveBeenCalled()
-    const collapsed = setup({ hold: 50 })
-    collapsed.scroll(50)
-    expect(collapsed.styles[WORD].transform).toContain('scale(0.75)')
-    expect(collapsed.callMethod).not.toHaveBeenCalled()
   })
 
   it('starts open again when the content is reset', () => {

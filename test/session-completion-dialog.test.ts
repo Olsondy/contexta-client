@@ -56,6 +56,7 @@ function setup(goalPlan: GoalPlan | null = null) {
   const navigate = vi.fn()
   const redirect = vi.fn()
   const scrollTo = vi.fn()
+  const createSelectorQuery = vi.fn()
   const toast = vi.fn()
   const haptic = vi.fn()
   const progress = vi.fn().mockResolvedValue({ completed: true, nextPurpose: 'practice', hasInProgressSession: false, answeredQuestionCount: 10, questionTotal: 10 })
@@ -68,7 +69,7 @@ function setup(goalPlan: GoalPlan | null = null) {
     rememberEventOutcome, returnToWordCard, advancingSession, celebrateDailyGoal, learningSnapshot, goalAnnouncement,
     openGoalInfo, goalInfoOpen, goalTodaySummary, goalSummaryLoading, goalSummaryError, loadGoalTodaySummary,
     contentArrivalKey, showMoreExplanation, backToAnswerComparison, navigateFromSession, sessionOwner,
-    resultFresh, answerAnnouncement, practiceHeader, questionBody, questionProbe, toggleTranslations, completionLevelUp
+    resultFresh, answerAnnouncement, practiceHeader, completionLevelUp
   })`, {
     ref,
     computed,
@@ -128,7 +129,7 @@ function setup(goalPlan: GoalPlan | null = null) {
     showToast: toast,
     playHaptic: haptic,
     describeLevelUp,
-    uni: { switchTab, reLaunch: navigate, redirectTo: redirect, pageScrollTo: scrollTo },
+    uni: { switchTab, reLaunch: navigate, redirectTo: redirect, pageScrollTo: scrollTo, createSelectorQuery },
   }))!
   viewQuestion.mockImplementation((position: number) => viewSessionQuestion(api.trainingSession.value, position))
   api.wordTrack.value = { word: 'prized', questionTotal: 10 }
@@ -149,7 +150,7 @@ function setup(goalPlan: GoalPlan | null = null) {
     badgesGranted: [],
     daily: { goalQuestionCount: 10, handledQuestionCount: 10, goalReached: true },
   }
-  return { cursorStore, switchTab, api, advance, answer, reveal, loadBuddy, onShow, onHide, medals, navigate, redirect, progress, reportTime, getTodaySummary, scrollTo, toast, haptic }
+  return { createSelectorQuery, cursorStore, switchTab, api, advance, answer, reveal, loadBuddy, onShow, onHide, medals, navigate, redirect, progress, reportTime, getTodaySummary, scrollTo, toast, haptic }
 }
 
 async function setupPending(trueFalse?: { value: boolean }) {
@@ -224,39 +225,36 @@ describe('answer feedback', () => {
     }
   })
 
-  it('moves the content by what opens above the choice, together with the translations', async () => {
-    const { api, answer, outcome } = await setupPending()
-    const openAtShift: boolean[] = []
-    const prepareShift = vi.fn().mockResolvedValue(() => openAtShift.push(api.translationsOpen.value))
-    const releaseRoom = vi.fn()
-    api.practiceHeader.value = { prepareShift, releaseRoom }
-    api.questionBody.value = [{ measureChoice: async () => 300 }]
-    api.questionProbe.value = [{ measureChoice: async () => 412.4 }]
+  it('opens the translations, then scrolls to the end of the choices', async () => {
+    const { api, answer, outcome, createSelectorQuery } = await setupPending()
+    const openAtMeasure: boolean[] = []
+    const query = {
+      select: () => query,
+      boundingClientRect: () => query,
+      exec: (done: (rects: unknown[]) => void) => {
+        openAtMeasure.push(api.translationsOpen.value)
+        done([{ top: 100 }, { top: 130, bottom: 900 }])
+      },
+    }
+    createSelectorQuery.mockReturnValue(query)
+    const revealAboveDock = vi.fn().mockResolvedValue(undefined)
+    api.practiceHeader.value = { revealAboveDock }
     answer.mockResolvedValue(outcome('answeredCorrect'))
     await api.chooseContext('a')
-    expect(prepareShift).toHaveBeenCalledExactlyOnceWith(112)
-    expect(openAtShift).toEqual([false])
-    expect(api.translationsOpen.value).toBe(true)
-    api.toggleTranslations()
-    expect(releaseRoom).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(revealAboveDock).toHaveBeenCalledExactlyOnceWith(800))
+    expect(openAtMeasure).toEqual([true])
   })
 
-  it('leaves the page still when the translations were already open', async () => {
-    const { api, answer, outcome } = await setupPending()
-    const prepareShift = vi.fn()
-    api.practiceHeader.value = { prepareShift, releaseRoom: vi.fn() }
-    api.translationsOpen.value = true
+  it('does not report a saved answer as failed when the scroll cannot be measured', async () => {
+    const { api, answer, toast, outcome, createSelectorQuery } = await setupPending()
+    createSelectorQuery.mockImplementation(() => {
+      throw new Error('Unavailable')
+    })
     answer.mockResolvedValue(outcome('answeredCorrect'))
     await api.chooseContext('a')
-    expect(prepareShift).not.toHaveBeenCalled()
-  })
-
-  it('opens the translations even when nothing can be measured', async () => {
-    const { api, answer, outcome } = await setupPending()
-    api.questionBody.value = { measureChoice: () => new Promise(() => {}) }
-    answer.mockResolvedValue(outcome('answeredCorrect'))
-    await api.chooseContext('a')
+    await nextTick()
     expect(api.translationsOpen.value).toBe(true)
+    expect(toast).not.toHaveBeenCalled()
   })
 
   it('moves to the next question without a message or the previous result', async () => {

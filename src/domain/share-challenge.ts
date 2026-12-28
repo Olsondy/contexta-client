@@ -155,7 +155,7 @@ export function challengeWordbookBar(wordbook: ChallengeWordbookSource): Challen
 export interface ChallengeResultDialog {
   correct: boolean
   heading: string
-  /** On a wrong answer, the correct choice by its letter as in practice, or 正确 / 错误 for true or false. */
+  /** On a wrong answer, the correct choice by its letter as in practice, or 相符 / 不符 for true or false. */
   answer: string | null
   /** The share of answers this one beat, or that were wrong too; left out until the accuracy is known. */
   stat: { before: string, value: string, after: string, text: string } | null

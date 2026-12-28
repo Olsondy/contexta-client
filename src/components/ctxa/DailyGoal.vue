@@ -36,10 +36,7 @@ const card = computed(() => props.daily ? describeDailyGoalCard(props.daily) : n
     :aria-label="card.label"
     @tap="emit('open')"
   >
-    <!-- The ring stays mounted so it fills first; alternating animation names restart the bounce. -->
-    <view :class="celebrate ? `ctxa-daily-goal__bounce ctxa-daily-goal__bounce--${celebrate % 2 ? 'a' : 'b'}` : ''">
-      <CtxaGoalRing :ratio="card.ratio" :reached="card.state === 'reached'" :size="20" :stroke="2.5" />
-    </view>
+    <CtxaGoalRing :ratio="card.ratio" :reached="card.state === 'reached'" :size="20" :stroke="2.5" :celebrate="celebrate" />
   </view>
 </template>
 
@@ -61,36 +58,5 @@ const card = computed(() => props.daily ? describeDailyGoalCard(props.daily) : n
 /* The 44px tap area reaches past the 20px ring without adding to the progress row's height. */
 .ctxa-daily-goal__ring {
   margin: -12px -12px -12px -6px;
-}
-
-/* Crossing today's goal: the ring fills first, then bounces once from and back to its resting size,
-   so nothing jumps before or after. */
-.ctxa-daily-goal__bounce--a {
-  animation: ctxa-daily-goal-bounce-a 420ms cubic-bezier(0.16, 1, 0.3, 1) 380ms;
-}
-
-.ctxa-daily-goal__bounce--b {
-  animation: ctxa-daily-goal-bounce-b 420ms cubic-bezier(0.16, 1, 0.3, 1) 380ms;
-}
-
-@keyframes ctxa-daily-goal-bounce-a {
-  0% { transform: scale(1) rotate(0deg); }
-  30% { transform: scale(0.82) rotate(-8deg); }
-  70% { transform: scale(1.15) rotate(3deg); }
-  100% { transform: scale(1) rotate(0deg); }
-}
-
-@keyframes ctxa-daily-goal-bounce-b {
-  0% { transform: scale(1) rotate(0deg); }
-  30% { transform: scale(0.82) rotate(-8deg); }
-  70% { transform: scale(1.15) rotate(3deg); }
-  100% { transform: scale(1) rotate(0deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ctxa-daily-goal__bounce--a,
-  .ctxa-daily-goal__bounce--b {
-    animation: none;
-  }
 }
 </style>

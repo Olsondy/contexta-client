@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import type { LevelUpDescription } from '@/domain/account-level'
 import type { BuddyBundle } from '@/domain/buddy/manifest'
 import type { SessionSummary } from '@/domain/session-summary'
+import { useCountUp } from '@/composables/useCountUp'
 import { resolveBuddyPeekCorner } from '@/domain/buddy/motion'
+import { playHaptic } from '@/services/haptics'
 
 const props = defineProps<{
   open: boolean
@@ -12,6 +15,8 @@ const props = defineProps<{
   returning: boolean
   nextLabel: string
   nextLoading: boolean
+  /** The level reached in this session; null leaves the block out. */
+  levelUp: LevelUpDescription | null
 }>()
 const emit = defineEmits<{ close: [], return: [], again: [] }>()
 const rewards = computed(() => props.summary.facts.filter(fact => fact.key === 'xp' || fact.key === 'points'))
@@ -32,6 +37,87 @@ const confetti = Array.from({ length: 24 }, (_, i) => ({
   'animationDelay': `${i % 8 * 110}ms`,
   'animationDuration': `${2200 + i % 5 * 180}ms`,
 }))
+let motionAllowed = true
+// #ifdef H5
+motionAllowed = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// #endif
+const xpCount = useCountUp({ motionAllowed })
+const pointsCount = useCountUp({ motionAllowed })
+const counts = [{ key: 'xp', counter: xpCount }, { key: 'points', counter: pointsCount }] as const
+function grantedAmount(key: 'xp' | 'points') {
+  return Number(rewards.value.find(fact => fact.key === key)?.value.slice(1) ?? 0)
+}
+function shownReward(key: string) {
+  return `+${(key === 'xp' ? xpCount : pointsCount).displayed.value ?? 0}`
+}
+
+// The gains start once the card has landed: numbers count up, then the old level fills and gives way
+// to the new one. Reopening and reduced motion show the result at once.
+const CARD_LANDS_MS = 620
+const BAR_FILL_MS = 460
+const levelReached = ref(false)
+const levelPopped = ref(false)
+const barRatio = ref(0)
+const barInstant = ref(true)
+const showBar = computed(() => props.levelUp !== null && (props.levelUp.fromRatio !== null || props.levelUp.toRatio !== null))
+let gainTimers: ReturnType<typeof setTimeout>[] = []
+function stopGains() {
+  gainTimers.forEach(clearTimeout)
+  gainTimers = []
+}
+function reachLevel() {
+  levelReached.value = true
+  playHaptic('milestone')
+}
+watch(() => [props.open, props.animated] as const, ([open, animated]) => {
+  stopGains()
+  // Keep what is shown while the dialog plays its exit.
+  if (!open)
+    return
+  const level = props.levelUp
+  if (!animated || !motionAllowed) {
+    counts.forEach(({ key, counter }) => counter.countTo(grantedAmount(key), grantedAmount(key)))
+    barInstant.value = true
+    barRatio.value = level?.toRatio ?? 1
+    levelPopped.value = false
+    if (level && animated)
+      reachLevel()
+    levelReached.value = level !== null
+    return
+  }
+  counts.forEach(({ counter }) => counter.countTo(0, 0))
+  levelReached.value = false
+  levelPopped.value = false
+  barInstant.value = true
+  barRatio.value = level?.fromRatio ?? 0
+  gainTimers.push(setTimeout(() => {
+    counts.forEach(({ key, counter }) => counter.countTo(grantedAmount(key), 0))
+    if (!level)
+      return
+    barInstant.value = false
+    if (level.fromRatio === null) {
+      barRatio.value = level.toRatio ?? 0
+      levelPopped.value = true
+      reachLevel()
+      return
+    }
+    barRatio.value = 1
+    gainTimers.push(setTimeout(() => {
+      levelPopped.value = true
+      reachLevel()
+      if (level.toRatio === null)
+        return
+      // Empty the bar without motion first, then fill it to the new level's progress.
+      barInstant.value = true
+      barRatio.value = 0
+      gainTimers.push(setTimeout(() => {
+        barInstant.value = false
+        barRatio.value = level.toRatio!
+      }, 60))
+    }, BAR_FILL_MS + 40))
+  }, CARD_LANDS_MS))
+}, { immediate: true })
+onUnmounted(stopGains)
 let buddyTimer: ReturnType<typeof setTimeout> | undefined
 
 watch(() => [props.open, props.bundle, props.animated] as const, ([open]) => {
@@ -80,8 +166,9 @@ onUnmounted(() => clearTimeout(buddyTimer))
           :class="!showBuddy ? 'left-0 right-0 items-center' : buddyOnLeft ? 'right-[26px] items-start' : 'left-[26px] items-start'"
         >
           <view v-for="fact in rewards" :key="fact.key" :aria-label="`${fact.label} ${fact.value}`" class="flex items-baseline gap-ctxa-1 whitespace-nowrap">
-            <text class="text-[24px] text-ctxa-accent-strong font-700 tabular-nums">
-              {{ fact.value }}
+            <!-- The final width is held from the start, so counting moves nothing beside it. -->
+            <text class="text-right text-[24px] text-ctxa-accent-strong font-700 tabular-nums" :style="{ minWidth: `${fact.value.length}ch` }">
+              {{ shownReward(fact.key) }}
             </text>
             <text>{{ fact.key === 'xp' ? 'XP' : '积分' }}</text>
           </view>
@@ -97,6 +184,26 @@ onUnmounted(() => clearTimeout(buddyTimer))
           <text>{{ speech }}</text>
           <view class="ctxa-session-completion__tail absolute bottom-[-10px]" :class="buddyOnLeft ? 'left-[53px]' : 'right-[53px]'" aria-hidden="true" />
         </view>
+      </view>
+      <view v-if="levelUp" class="px-ctxa-6 pt-ctxa-4" role="img" :aria-label="`升到 Lv ${levelUp.to}${levelUp.detail ? `，${levelUp.detail}` : ''}`">
+        <view class="flex items-baseline justify-between gap-ctxa-3">
+          <view class="ctxa-session-completion__level text-[20px] text-ctxa-ink font-700 tabular-nums" :class="{ 'ctxa-session-completion__level--popped': levelPopped }">
+            Lv {{ levelReached ? levelUp.to : levelUp.from }}
+          </view>
+          <text class="text-[14px] text-ctxa-accent-strong font-700" :class="levelReached ? 'opacity-100' : 'opacity-0'">
+            升级了
+          </text>
+        </view>
+        <view v-if="showBar" class="mt-ctxa-2 h-[8px] overflow-hidden rounded-ctxa-round bg-ctxa-surface-strong">
+          <view
+            class="ctxa-session-completion__bar h-full w-full rounded-ctxa-round bg-ctxa-accent"
+            :class="{ 'ctxa-session-completion__bar--instant': barInstant }"
+            :style="{ transform: `translateX(${(barRatio - 1) * 100}%)` }"
+          />
+        </view>
+        <text v-if="levelUp.detail" class="mt-ctxa-2 block text-[14px] text-ctxa-ink-secondary leading-[1.5]" :class="levelReached ? 'opacity-100' : 'opacity-0'">
+          {{ levelUp.detail }}
+        </text>
       </view>
       <view class="flex gap-[10px] p-ctxa-5">
         <view class="min-w-0 flex-1">
@@ -142,6 +249,27 @@ onUnmounted(() => clearTimeout(buddyTimer))
 </style>
 
 <style scoped>
+.ctxa-session-completion__bar {
+  transition: transform 460ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ctxa-session-completion__bar--instant {
+  transition: none;
+}
+
+.ctxa-session-completion__level {
+  transform-origin: left center;
+}
+
+.ctxa-session-completion__level--popped {
+  animation: ctxa-completion-level 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ctxa-completion-level {
+  32% { transform: scale(1.28); }
+  58% { transform: scale(0.92); }
+}
+
 /* Two border triangles join the outline and cover the bubble's bottom seam without transforms. */
 /* scoped: the outline triangle and its ::after fill are one drawing, so their borders stay side by side. */
 .ctxa-session-completion__tail {

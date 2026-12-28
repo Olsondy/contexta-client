@@ -85,6 +85,21 @@ uni-button::after {
   animation: ctxa-bookmark-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* A pressed icon shrinks inside its 44px tap area; the area itself keeps its size. */
+.ctxa-press__icon {
+  transition: transform 160ms var(--ctxa-ease);
+}
+
+.ctxa-press:active .ctxa-press__icon {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctxa-press:active .ctxa-press__icon {
+    transform: none;
+  }
+}
+
 .ctxa-text-highlight {
   color: var(--ctxa-accent-strong);
   font-weight: 900;

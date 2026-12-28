@@ -71,7 +71,7 @@ function next() {
         <view class="my-ctxa-6 flex flex-col gap-ctxa-3" :role="known ? 'radiogroup' : undefined" :aria-label="known ? question.title : undefined" :aria-hidden="known ? undefined : 'true'">
           <view
             v-for="(option, index) in question.options" :key="option.value"
-            class="goal-option min-h-[64px] flex items-center gap-ctxa-3 border rounded-ctxa-md border-solid bg-ctxa-surface px-ctxa-4 py-ctxa-3"
+            class="goal-option goal-choice min-h-[64px] flex items-center gap-ctxa-3 border rounded-ctxa-md border-solid bg-ctxa-surface px-ctxa-4 py-ctxa-3"
             :class="known && answers[question.key] === option.value ? 'border-ctxa-accent text-ctxa-accent-strong' : 'border-ctxa-line text-ctxa-ink'"
             :role="known ? 'radio' : undefined" :tabindex="known ? 0 : -1" :aria-checked="known ? (answers[question.key] === option.value ? 'true' : 'false') : undefined" :aria-disabled="saving ? 'true' : undefined"
             @tap="choose(option.value)"
@@ -110,6 +110,8 @@ function next() {
 
 <style scoped>
 .goal-option { transition: border-color 160ms var(--ctxa-ease); }
+.goal-choice { transition: transform 160ms var(--ctxa-ease), border-color 160ms var(--ctxa-ease); }
+.goal-choice:active { transform: scale(0.97); }
 .goal-option:focus-visible { outline: 3px solid var(--ctxa-focus); outline-offset: 2px; }
 .goal-question { animation: goal-question-enter 220ms var(--ctxa-ease); }
 .goal-skeleton { background: var(--ctxa-surface-strong); }
@@ -118,5 +120,5 @@ function next() {
 .goal-arrive { animation: goal-arrive 200ms var(--ctxa-ease) both; }
 @keyframes goal-question-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes goal-arrive { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .goal-option, .goal-bar { transition: none; } .goal-question, .goal-arrive { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .goal-option, .goal-bar { transition: none; } .goal-choice:active { transform: none; } .goal-question, .goal-arrive { animation: none; } }
 </style>

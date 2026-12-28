@@ -138,8 +138,14 @@ const weekQuestions = computed(() => props.activity
           <text class="mb-[10px] block text-[14px] text-ctxa-ink font-700">
             近 7 天答题
           </text>
-          <text class="text-[13px] text-ctxa-ink-tertiary leading-[1.5]">
-            {{ loading ? '正在载入…' : activityError || '—' }}
+          <view v-if="loading" role="status" aria-busy="true" aria-label="近 7 天答题加载中">
+            <view class="h-[88px] flex items-end gap-ctxa-2" aria-hidden="true">
+              <view v-for="day in 7" :key="day" class="h-[32px] flex-1 rounded-ctxa-xs bg-ctxa-surface-strong" />
+            </view>
+            <view class="mt-[6px] h-[15px]" aria-hidden="true" />
+          </view>
+          <text v-else class="text-[13px] text-ctxa-ink-tertiary leading-[1.5]">
+            {{ activityError || '—' }}
           </text>
         </template>
       </view>

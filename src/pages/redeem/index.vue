@@ -38,6 +38,7 @@ const code = ref('')
 const redeeming = ref(false)
 const message = ref<{ tone: 'error' | 'info', text: string } | null>(null)
 const entitlements = ref<WordbookEntitlement[] | null>(null)
+const entitlementsFailed = ref(false)
 const redeemed = ref<WordbookEntitlement | null>(null)
 const sheetOpen = ref(false)
 // One key per code: a retry after a lost response replays the first redemption instead of a second one.
@@ -88,13 +89,14 @@ function clearCode() {
 async function loadEntitlements() {
   if (loginRequired.value)
     return
+  entitlementsFailed.value = false
   try {
     await bootstrapApplication()
     entitlements.value = await learning.listEntitlements()
   }
   catch {
     // The list is secondary here; redemption still works without it.
-    entitlements.value ??= []
+    entitlementsFailed.value = entitlements.value === null
   }
 }
 
@@ -226,6 +228,18 @@ onShow(() => void loadEntitlements())
                 {{ row.detail }}
               </text>
             </view>
+            <view v-if="entitlementsFailed" class="flex items-center justify-between gap-ctxa-3 px-ctxa-3 py-[7px]" role="status">
+              <text class="text-[14px] text-ctxa-ink-secondary">
+                词本权益暂时未能读取
+              </text>
+              <view class="min-h-[44px] flex items-center text-[14px] text-ctxa-accent-strong font-700" role="button" @tap="loadEntitlements">
+                重试
+              </view>
+            </view>
+            <view v-else-if="!entitlements" class="flex flex-col gap-[9px] px-ctxa-3 py-[17px]" role="status" aria-busy="true" aria-label="词本权益加载中">
+              <view class="h-[15px] w-[46%] rounded-ctxa-xs bg-ctxa-surface-strong" aria-hidden="true" />
+              <view class="h-[12px] w-[30%] rounded-ctxa-xs bg-ctxa-surface-strong" aria-hidden="true" />
+            </view>
             <text v-if="entitlements && !rows.length" class="block px-ctxa-3 py-[18px] text-center text-[14px] text-ctxa-ink-tertiary">
               还没有词本权益
             </text>
@@ -308,6 +322,7 @@ onShow(() => void loadEntitlements())
 
     <CtxaBottomSheet :open="sheetOpen" title="兑换成功" :subtitle="successText" @close="closeSheet">
       <view class="flex flex-col gap-ctxa-4 pt-ctxa-2">
+        <CtxaSuccessMark :active="sheetOpen" />
         <view v-if="redeemed" class="flex flex-col gap-[8px] rounded-ctxa-md bg-ctxa-surface px-ctxa-4 py-ctxa-3">
           <view class="flex justify-between text-[14px]">
             <text class="text-ctxa-ink-tertiary">

@@ -36,28 +36,21 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Above sheets (50) and dialogs (60); never intercepts touches. The top variant sits just under the brand bar, whose measured height the shell publishes. -->
+  <!-- Above sheets (50) and dialogs (60); never intercepts touches. It sits just under the brand bar, whose measured height the shell publishes. -->
   <view
     v-if="shown"
-    class="pointer-events-none fixed left-0 right-0 z-[70] flex justify-center px-ctxa-6"
-    :class="shown.position === 'center' ? 'ctxa-toast-layer--center top-[50%]' : 'top-[calc(var(--ctxa-app-header-space)_+_4px)]'"
+    class="pointer-events-none fixed left-0 right-0 top-[calc(var(--ctxa-app-header-space)_+_4px)] z-[70] flex justify-center px-ctxa-6"
     role="status"
     aria-live="polite"
   >
     <view
-      class="ctxa-toast max-w-[330px] flex items-start gap-[10px] border rounded-ctxa-md border-solid bg-ctxa-toast-surface px-ctxa-4 py-[10px] shadow-ctxa-toast"
+      class="ctxa-toast max-w-[330px] flex items-start gap-[10px] border border-ctxa-toast-line rounded-ctxa-md border-solid bg-ctxa-toast-surface px-ctxa-4 py-[10px] shadow-ctxa-toast"
       :class="[
         shown.tone === 'success'
           ? 'text-ctxa-toast-positive'
           : shown.tone === 'error'
             ? 'text-ctxa-toast-negative'
             : 'text-ctxa-toast-ink',
-        // Every toast keeps a neutral hairline edge; an outlined result toast tints it with its tone.
-        shown.outlined && shown.tone === 'success'
-          ? 'border-ctxa-toast-positive-line'
-          : shown.outlined && shown.tone === 'error'
-            ? 'border-ctxa-toast-negative-line'
-            : 'border-ctxa-toast-line',
         { 'ctxa-toast--leaving': leaving },
       ]"
     >
@@ -80,11 +73,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* Centre variant: top-[50%] sits in the template; the full transform stays here (no UnoCSS translate in the mini program). */
-.ctxa-toast-layer--center {
-  transform: translateY(-50%);
-}
-
 .ctxa-toast {
   animation: ctxa-toast-enter 240ms var(--ctxa-ease) both;
 }

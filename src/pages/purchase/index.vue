@@ -57,6 +57,8 @@ const helpOpen = ref(false)
 let attempt: { productId: string, key: string } | null = null
 
 const entry = computed(() => (wordbookId.value ? 'wordbook' : 'membership'))
+/** Rows held per section while prices load: this wordbook then the memberships, or the memberships alone. */
+const waitingPlans = computed(() => (entry.value === 'wordbook' ? [1, 2] : [2]))
 const options = computed(() => describePurchaseOptions(products.value ?? [], entry.value))
 const selected = computed(() => {
   const all = [options.value.book, ...options.value.memberships].filter((item): item is StoreProduct => Boolean(item))
@@ -348,6 +350,23 @@ watch(pageTitle, title => uni.setNavigationBarTitle({ title }))
           {{ unavailableText }}
         </text>
 
+        <!-- The plans keep their place while the prices load, so the notes below stay put. -->
+        <view v-if="!products && !loadFailed" role="status" aria-busy="true" aria-label="价格加载中">
+          <view v-for="(rows, section) in waitingPlans" :key="section" class="mt-ctxa-6">
+            <view class="mx-[4px] h-[24px] w-[92px] rounded-ctxa-xs bg-ctxa-surface-strong" aria-hidden="true" />
+            <view class="mt-[12px] flex flex-col gap-[10px]" aria-hidden="true">
+              <view v-for="plan in rows" :key="plan" class="box-border min-h-[76px] flex items-center gap-[12px] border-[1.5px] border-ctxa-line rounded-ctxa-md border-solid bg-ctxa-surface px-[16px] py-[14px]">
+                <view class="h-[20px] w-[20px] flex-none rounded-full bg-ctxa-surface-strong" />
+                <view class="flex flex-1 flex-col gap-[9px]">
+                  <view class="h-[16px] w-[84px] rounded-ctxa-xs bg-ctxa-surface-strong" />
+                  <view class="h-[12px] w-[120px] rounded-ctxa-xs bg-ctxa-surface-strong" />
+                </view>
+                <view class="h-[22px] w-[56px] rounded-ctxa-xs bg-ctxa-surface-strong" />
+              </view>
+            </view>
+          </view>
+        </view>
+
         <view v-if="options.book" class="mt-ctxa-6">
           <text class="block px-[4px] pb-[10px] text-[17px] text-ctxa-ink font-700 leading-[1.4]" role="heading" aria-level="2">
             解锁这一本
@@ -452,8 +471,11 @@ watch(pageTitle, title => uni.setNavigationBarTitle({ title }))
 
     <view v-if="!loginRequired" class="purchase-bar fixed bottom-0 left-0 right-0 z-10 flex flex-col items-center gap-[2px] bg-ctxa-canvas px-ctxa-4 pb-[calc(14px+env(safe-area-inset-bottom))] pt-[12px]">
       <view class="w-full">
-        <CtxaButton :disabled="!selected || pending || Boolean(busy) || !products" :loading="Boolean(busy)" @click="pay">
-          {{ busy === 'confirming' ? '正在确认支付…' : pending ? '支付确认中' : products ? actionLabel : '正在读取价格…' }}
+        <CtxaButton v-if="loadFailed" variant="secondary" @click="load">
+          重新读取价格
+        </CtxaButton>
+        <CtxaButton v-else :disabled="!selected || pending || Boolean(busy) || !products" :loading="Boolean(busy)" @click="pay">
+          {{ busy === 'confirming' ? '正在确认支付…' : pending ? '支付确认中' : products ? actionLabel : pageTitle }}
         </CtxaButton>
       </view>
       <view class="flex items-center text-[14px] text-ctxa-ink-tertiary">
@@ -466,6 +488,7 @@ watch(pageTitle, title => uni.setNavigationBarTitle({ title }))
 
     <CtxaBottomSheet :open="Boolean(granted)" title="开通成功" :subtitle="grantedText" @close="granted = null">
       <view class="flex flex-col gap-ctxa-4 pt-ctxa-2">
+        <CtxaSuccessMark :active="Boolean(granted)" />
         <view v-if="granted?.entitlement" class="flex flex-col gap-[8px] rounded-ctxa-md bg-ctxa-surface px-ctxa-4 py-ctxa-3">
           <view class="flex justify-between text-[14px]">
             <text class="text-ctxa-ink-tertiary">
@@ -557,7 +580,11 @@ watch(pageTitle, title => uni.setNavigationBarTitle({ title }))
 
 /* Plans stay on a neutral surface; the choice shows in the border and the radio mark (DESIGN.md). */
 .purchase-plan {
-  transition: border-color 160ms ease;
+  transition: transform 160ms var(--ctxa-ease), border-color 160ms ease;
+}
+
+.purchase-plan:active {
+  transform: scale(0.97);
 }
 
 .purchase-plan--on .purchase-plan__radio {
@@ -591,6 +618,10 @@ watch(pageTitle, title => uni.setNavigationBarTitle({ title }))
 @media (prefers-reduced-motion: reduce) {
   .purchase-top {
     animation: none;
+  }
+
+  .purchase-plan:active {
+    transform: none;
   }
 }
 </style>

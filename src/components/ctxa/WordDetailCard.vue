@@ -91,7 +91,7 @@ watch(() => [props.track.word, props.track.availability], () => void readingEnd.
         {{ track.word }}
       </text>
       <view
-        class="h-[44px] w-[44px] flex flex-none items-center justify-center"
+        class="ctxa-press h-[44px] w-[44px] flex flex-none items-center justify-center"
         :style="{ color: saved ? 'var(--ctxa-favourite)' : 'var(--ctxa-ink-secondary)' }"
         role="button"
         :aria-label="saved ? '取消收藏' : '收藏单词'"
@@ -99,16 +99,18 @@ watch(() => [props.track.word, props.track.availability], () => void readingEnd.
         :aria-disabled="savingBookmark ? 'true' : undefined"
         @tap.stop="onSave"
       >
-        <view v-if="saved" key="saved" class="i-ph-heart-fill h-[20px] w-[20px]" :class="{ 'animate-bookmark-pop': savePopped }" aria-hidden="true" />
-        <view v-else key="unsaved" class="i-ph-heart h-[20px] w-[20px]" aria-hidden="true" />
+        <view class="ctxa-press__icon" aria-hidden="true">
+          <view v-if="saved" key="saved" class="i-ph-heart-fill h-[20px] w-[20px]" :class="{ 'animate-bookmark-pop': savePopped }" />
+          <view v-else key="unsaved" class="i-ph-heart h-[20px] w-[20px]" />
+        </view>
       </view>
       <view
-        class="mr-[-10px] h-[44px] w-[44px] flex flex-none items-center justify-center text-ctxa-ink"
+        class="ctxa-press mr-[-10px] h-[44px] w-[44px] flex flex-none items-center justify-center text-ctxa-ink"
         role="button"
         aria-label="收起"
         @tap.stop="live && emit('collapse')"
       >
-        <view class="i-ph-arrows-in-simple-bold h-[20px] w-[20px]" aria-hidden="true" />
+        <view class="ctxa-press__icon i-ph-arrows-in-simple-bold h-[20px] w-[20px]" aria-hidden="true" />
       </view>
     </view>
 

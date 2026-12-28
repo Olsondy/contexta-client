@@ -60,6 +60,7 @@ function setup(options: { empty?: boolean, phase?: 'prepared' | 'enter' | 'idle'
     progress: { completedWordCount: 0, vocabularyTotal: 2 },
     bookmarks: [],
     ready: !options.empty,
+    progressReady: !options.empty,
   })
   const account = { currentAccount: ref({ id: 'owner' }), isAuthenticated: ref(true), privacyRequired: ref(false) }
   const progress = vi.fn().mockResolvedValue(practice)
@@ -70,7 +71,7 @@ function setup(options: { empty?: boolean, phase?: 'prepared' | 'enter' | 'idle'
   const openWordbookUnlock = vi.fn()
   const motionPhase = ref(options.phase ?? 'idle')
   const preferences = options.preferences ?? memoryPreferences()
-  const api = scope.run(() => runInNewContext(`${compiled}\n({ currentIndex, currentWord, currentWordProgress, entryLoading, entryDisplayLabel, examButtonLabel, startExam, syncActiveWordbook, learningViewState, learningHandoff, learningPlaceholderDrawn, fanCards, groupKey, changeGroup, shuffleGroup, stepDetail, openWord })`, {
+  const api = scope.run(() => runInNewContext(`${compiled}\n({ currentIndex, currentWord, currentWordProgress, entryLoading, entryDisplayLabel, examButtonLabel, startExam, syncActiveWordbook, learningViewState, learningHandoff, learningPlaceholderDrawn, overviewReady, overviewHandoff, fanRendered, fanWaiting, displayedCompletedWordCount, fanCards, groupKey, changeGroup, shuffleGroup, stepDetail, openWord })`, {
     ref,
     computed,
     watch,
@@ -145,6 +146,30 @@ describe('word card loading presentation', () => {
     expect(api.entryDisplayLabel.value).toBe('继续学习 · 1 / 10 题')
     expect(api.entryLoading.value).toBe(false)
     expect(api.learningHandoff.value).toBe(true)
+  })
+
+  it('shows the wordbook name and count while the words are still loading', async () => {
+    const { api, show, learning, snapshot } = setup({ empty: true })
+    const loading = deferred<typeof snapshot.value>()
+    learning.loadLearning.mockReturnValueOnce(loading.promise)
+    show()
+    await settle()
+    expect(api.fanWaiting.value).toBe(true)
+    expect(api.fanRendered.value).toBe(true)
+    // Unknown progress is never shown as a number.
+    expect(api.overviewReady.value).toBe(false)
+    snapshot.value = { ...snapshot.value, progressReady: true, progress: { completedWordCount: 12, vocabularyTotal: 120 } } as typeof snapshot.value
+    await settle()
+    expect(api.learningViewState.value).toBe('loading')
+    expect(api.overviewReady.value).toBe(true)
+    expect(api.overviewHandoff.value).toBe(true)
+    loading.resolve({ ...snapshot.value, ready: true })
+    await settle()
+    // Nothing to deal: the blank cards stay only to fade under the drawing.
+    expect(api.learningViewState.value).toBe('empty')
+    expect(api.fanWaiting.value).toBe(false)
+    expect(api.fanRendered.value).toBe(true)
+    expect(api.overviewReady.value).toBe(false)
   })
 
   it('uses content directly when it is ready before entry', async () => {

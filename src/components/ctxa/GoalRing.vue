@@ -16,9 +16,12 @@ const props = withDefaults(defineProps<{
   stroke?: number
   /** The caller animates `ratio` itself, so the arc follows without its own transition. */
   instant?: boolean
+  /** Changes once per crossing to play the bounce. */
+  celebrate?: number | null
 }>(), {
   reached: false,
   instant: false,
+  celebrate: null,
   size: 40,
   stroke: 4,
 })
@@ -47,7 +50,11 @@ watch(clamped, (next, previous) => {
 <template>
   <view
     class="ctxa-goal-ring relative flex flex-none items-center justify-center"
-    :class="{ 'ctxa-goal-ring--full': reached || clamped >= 1, 'ctxa-goal-ring--instant': instant }"
+    :class="[
+      { 'ctxa-goal-ring--full': reached || clamped >= 1, 'ctxa-goal-ring--instant': instant },
+      // The ring stays mounted so it fills first; alternating animation names restart the bounce.
+      celebrate ? `ctxa-goal-ring__bounce--${celebrate % 2 ? 'a' : 'b'}` : '',
+    ]"
     :style="{ 'width': `${size}px`, 'height': `${size}px`, '--ctxa-goal-ring-stroke': `${stroke}px` }"
     aria-hidden="true"
   >
@@ -152,6 +159,37 @@ watch(clamped, (next, previous) => {
 @media (prefers-reduced-motion: reduce) {
   .ctxa-goal-ring__arc {
     transition: none;
+  }
+}
+
+/* Crossing today's goal: the ring fills first, then bounces once from and back to its resting size,
+   so nothing jumps before or after. */
+.ctxa-goal-ring__bounce--a {
+  animation: ctxa-goal-ring-bounce-a 420ms cubic-bezier(0.16, 1, 0.3, 1) 380ms;
+}
+
+.ctxa-goal-ring__bounce--b {
+  animation: ctxa-goal-ring-bounce-b 420ms cubic-bezier(0.16, 1, 0.3, 1) 380ms;
+}
+
+@keyframes ctxa-goal-ring-bounce-a {
+  0% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(0.82) rotate(-8deg); }
+  70% { transform: scale(1.15) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes ctxa-goal-ring-bounce-b {
+  0% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(0.82) rotate(-8deg); }
+  70% { transform: scale(1.15) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctxa-goal-ring__bounce--a,
+  .ctxa-goal-ring__bounce--b {
+    animation: none;
   }
 }
 </style>

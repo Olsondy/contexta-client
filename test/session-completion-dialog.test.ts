@@ -7,6 +7,7 @@ import { computed, effectScope, nextTick, ref, watch } from 'vue'
 import { useQuestionReport } from '../src/composables/useQuestionReport'
 import navigation from '../src/custom-tab-bar/navigation.json'
 import { createFixtureLearningRepository } from '../src/data/learning'
+import { describeLevelUp } from '../src/domain/account-level'
 import { createBadgeCelebrations } from '../src/domain/badge-celebrations'
 import { describeGoalMoment, GOAL_MOMENT_STAY_MS, shouldCelebrateDailyGoal } from '../src/domain/daily-goal'
 import { goalPlanRows } from '../src/domain/goal-plan'
@@ -55,7 +56,9 @@ function setup(goalPlan: GoalPlan | null = null) {
   const navigate = vi.fn()
   const redirect = vi.fn()
   const scrollTo = vi.fn()
+  const createSelectorQuery = vi.fn()
   const toast = vi.fn()
+  const haptic = vi.fn()
   const progress = vi.fn().mockResolvedValue({ completed: true, nextPurpose: 'practice', hasInProgressSession: false, answeredQuestionCount: 10, questionTotal: 10 })
   Object.assign(learning, { getWordCardProgress: progress })
   const api = scope.run(() => runInNewContext(`${compiled}\n({
@@ -65,7 +68,8 @@ function setup(goalPlan: GoalPlan | null = null) {
     selectedChoiceId, answerMode, xpGain, practiceAgain, completionActionLabel, completionProgressLoading,
     rememberEventOutcome, returnToWordCard, advancingSession, celebrateDailyGoal, learningSnapshot, goalAnnouncement,
     openGoalInfo, goalInfoOpen, goalTodaySummary, goalSummaryLoading, goalSummaryError, loadGoalTodaySummary,
-    contentArrivalKey, showMoreExplanation, backToAnswerComparison, navigateFromSession, sessionOwner
+    contentArrivalKey, showMoreExplanation, backToAnswerComparison, navigateFromSession, sessionOwner,
+    resultFresh, answerAnnouncement, practiceHeader, completionLevelUp
   })`, {
     ref,
     computed,
@@ -123,7 +127,9 @@ function setup(goalPlan: GoalPlan | null = null) {
     clearTimeout,
     clearInterval,
     showToast: toast,
-    uni: { switchTab, reLaunch: navigate, redirectTo: redirect, pageScrollTo: scrollTo },
+    playHaptic: haptic,
+    describeLevelUp,
+    uni: { switchTab, reLaunch: navigate, redirectTo: redirect, pageScrollTo: scrollTo, createSelectorQuery },
   }))!
   viewQuestion.mockImplementation((position: number) => viewSessionQuestion(api.trainingSession.value, position))
   api.wordTrack.value = { word: 'prized', questionTotal: 10 }
@@ -144,44 +150,123 @@ function setup(goalPlan: GoalPlan | null = null) {
     badgesGranted: [],
     daily: { goalQuestionCount: 10, handledQuestionCount: 10, goalReached: true },
   }
-  return { cursorStore, switchTab, api, advance, answer, reveal, loadBuddy, onShow, onHide, medals, navigate, redirect, progress, reportTime, getTodaySummary, scrollTo, toast }
+  return { createSelectorQuery, cursorStore, switchTab, api, advance, answer, reveal, loadBuddy, onShow, onHide, medals, navigate, redirect, progress, reportTime, getTodaySummary, scrollTo, toast, haptic }
 }
 
-it.each([true, false])('shows a centered confirmed answer toast (correct=%s)', async (correct) => {
-  const { api, answer, toast } = setup()
-  const session = await createFixtureLearningRepository().getTrainingSession({ wordbookId: 'toefl', word: 'prized' })
-  const pending = { ...session.questions![0], position: 1, state: 'pending', selectedAnswer: null }
-  api.trainingSession.value = { ...session, completed: false, questionNumber: 1, questions: [pending] }
-  answer.mockResolvedValue({ session: { ...api.trainingSession.value, questions: [{ ...pending, state: correct ? 'answeredCorrect' : 'answeredIncorrect' }] }, reward: { replayed: false, badgesGranted: [], eventXpGranted: 0 } })
-  await api.chooseContext('a')
-  const choices = projectSessionQuestion(pending, true).choices
-  const correctIndex = choices.findIndex(choice => choice.correct)
-  const answerLabel = String.fromCharCode(65 + correctIndex)
-  expect(toast).toHaveBeenCalledWith(correct ? '答对了！' : `答错了，正确答案：${answerLabel}！`, correct ? 'success' : 'error', correct ? 2200 : 4000, 'center', { outlined: false })
-  expect(api.translationsOpen.value).toBe(true)
-})
-
-it.each([
-  [true, true],
-  [true, false],
-  [false, true],
-  [false, false],
-])('outlines true-false feedback only (answer=%s, correct=%s)', async (value, correct) => {
-  const { api, answer, toast } = setup()
+async function setupPending(trueFalse?: { value: boolean }) {
+  const page = setup()
   const session = await createFixtureLearningRepository().getTrainingSession({ wordbookId: 'toefl', word: 'prized' })
   const pending = {
     ...session.questions![0],
-    questionType: 'true-false.v1',
-    statement: { en: 'The object is valued.', zh: '该物品备受珍视。' },
-    solution: { answer: { value }, explanationZh: '', evidence: [] },
+    ...(trueFalse && {
+      questionType: 'true-false.v1',
+      statement: { en: 'The object is valued.', zh: '该物品备受珍视。' },
+      solution: { answer: trueFalse, explanationZh: '', evidence: [] },
+    }),
     position: 1,
     state: 'pending',
     selectedAnswer: null,
   }
-  api.trainingSession.value = { ...session, completed: false, questionNumber: 1, questions: [pending] }
-  answer.mockResolvedValue({ session: { ...api.trainingSession.value, questions: [{ ...pending, state: correct ? 'answeredCorrect' : 'answeredIncorrect' }] }, reward: { replayed: false, badgesGranted: [], eventXpGranted: 0 } })
-  await api.chooseContext(String(correct ? value : !value))
-  expect(toast).toHaveBeenCalledWith(correct ? '答对了！' : `答错了，正确答案：${value ? '正确' : '错误'}！`, correct ? 'success' : 'error', correct ? 2200 : 4000, 'center', { outlined: true })
+  page.api.trainingSession.value = { ...session, completed: false, questionNumber: 1, questions: [pending] }
+  const outcome = (state: string, replayed = false) => ({
+    session: { ...page.api.trainingSession.value, questions: [{ ...pending, state }] },
+    reward: { replayed, badgesGranted: [], eventXpGranted: 0 },
+  })
+  return { ...page, pending, outcome }
+}
+
+describe('answer feedback', () => {
+  it.each([true, false])('marks the choices, vibrates once and shows no toast (correct=%s)', async (correct) => {
+    const { api, answer, toast, haptic, pending, outcome } = await setupPending()
+    answer.mockResolvedValue(outcome(correct ? 'answeredCorrect' : 'answeredIncorrect'))
+    await api.chooseContext('a')
+    const choices = projectSessionQuestion(pending as never, true).choices
+    const index = choices.findIndex(choice => choice.correct)
+    expect(toast).not.toHaveBeenCalled()
+    expect(haptic).toHaveBeenCalledExactlyOnceWith(correct ? 'correct' : 'incorrect')
+    expect(api.answerAnnouncement.value).toBe(correct ? '答对了' : `答错了，正确答案：${String.fromCharCode(65 + index)} ${choices[index].label}`)
+    expect(api.resultFresh.value).toBe(true)
+    expect(api.translationsOpen.value).toBe(true)
+  })
+
+  it('names the correct judgment without a letter', async () => {
+    const { api, answer, outcome } = await setupPending({ value: false })
+    answer.mockResolvedValue(outcome('answeredIncorrect'))
+    await api.chooseContext('true')
+    expect(api.answerAnnouncement.value).toBe('答错了，正确答案：不符')
+  })
+
+  it('selects at once and clears the choice when saving fails', async () => {
+    const { api, answer, toast, haptic } = await setupPending()
+    let fail!: (error: Error) => void
+    answer.mockReturnValue(new Promise((_, reject) => fail = reject))
+    const choosing = api.chooseContext('b')
+    expect(api.selectedChoiceId.value).toBe('b')
+    await vi.waitFor(() => expect(answer).toHaveBeenCalled())
+    fail(new Error('offline'))
+    await choosing
+    expect(api.selectedChoiceId.value).toBeNull()
+    expect(api.translationsOpen.value).toBe(false)
+    expect(haptic).not.toHaveBeenCalled()
+    expect(toast).toHaveBeenCalledExactlyOnceWith('答案没有保存，请重试', 'error')
+  })
+
+  it('stays silent for a replayed answer and a revealed one', async () => {
+    const replayed = await setupPending()
+    replayed.answer.mockResolvedValue(replayed.outcome('answeredCorrect', true))
+    await replayed.api.chooseContext('a')
+    const revealed = await setupPending()
+    revealed.reveal.mockResolvedValue(revealed.outcome('revealed'))
+    await revealed.api.revealAnswer()
+    for (const { api, haptic } of [replayed, revealed]) {
+      expect(haptic).not.toHaveBeenCalled()
+      expect(api.resultFresh.value).toBe(false)
+      expect(api.translationsOpen.value).toBe(true)
+    }
+  })
+
+  it('opens the translations, then scrolls to the end of the choices', async () => {
+    const { api, answer, outcome, createSelectorQuery } = await setupPending()
+    const openAtMeasure: boolean[] = []
+    const query = {
+      select: () => query,
+      boundingClientRect: () => query,
+      exec: (done: (rects: unknown[]) => void) => {
+        openAtMeasure.push(api.translationsOpen.value)
+        done([{ top: 100 }, { top: 130, bottom: 900 }])
+      },
+    }
+    createSelectorQuery.mockReturnValue(query)
+    const revealAboveDock = vi.fn().mockResolvedValue(undefined)
+    api.practiceHeader.value = { revealAboveDock }
+    answer.mockResolvedValue(outcome('answeredCorrect'))
+    await api.chooseContext('a')
+    await vi.waitFor(() => expect(revealAboveDock).toHaveBeenCalledExactlyOnceWith(800))
+    expect(openAtMeasure).toEqual([true])
+  })
+
+  it('does not report a saved answer as failed when the scroll cannot be measured', async () => {
+    const { api, answer, toast, outcome, createSelectorQuery } = await setupPending()
+    createSelectorQuery.mockImplementation(() => {
+      throw new Error('Unavailable')
+    })
+    answer.mockResolvedValue(outcome('answeredCorrect'))
+    await api.chooseContext('a')
+    await nextTick()
+    expect(api.translationsOpen.value).toBe(true)
+    expect(toast).not.toHaveBeenCalled()
+  })
+
+  it('moves to the next question without a message or the previous result', async () => {
+    const { api, answer, advance, toast, outcome } = await setupPending()
+    answer.mockResolvedValue(outcome('answeredCorrect'))
+    await api.chooseContext('a')
+    advance.mockResolvedValue({ ...api.trainingSession.value, questionNumber: 2 })
+    await api.nextQuestion()
+    expect(toast).not.toHaveBeenCalled()
+    expect(api.resultFresh.value).toBe(false)
+    expect(api.answerAnnouncement.value).toBe('')
+  })
 })
 
 // The practice header scrolls back to the top whenever this key changes (Client ADR 0044 §1).

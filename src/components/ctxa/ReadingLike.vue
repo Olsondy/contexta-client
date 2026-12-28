@@ -71,7 +71,7 @@ function onTap() {
 <template>
   <view
     :class="plain ? 'items-center px-[4px]' : 'items-end px-[6px] pb-[6px]'"
-    class="ctxa-reading-like h-[44px] min-w-[44px] flex justify-center"
+    class="ctxa-press ctxa-reading-like h-[44px] min-w-[44px] flex justify-center"
     role="button"
     tabindex="0"
     :aria-label="accessibleLabel"
@@ -87,7 +87,7 @@ function onTap() {
          icon beside it; the filled shape, not colour, tells that this learner liked it. -->
     <view
       v-if="plain"
-      class="flex items-center gap-[3px] text-[13px] text-ctxa-accent-strong font-700 leading-[1] tabular-nums"
+      class="ctxa-press__icon flex items-center gap-[3px] text-[13px] text-ctxa-accent-strong font-700 leading-[1] tabular-nums"
       :class="{ 'opacity-55': disabled }"
       aria-hidden="true"
     >
@@ -104,7 +104,7 @@ function onTap() {
     </view>
     <view
       v-else
-      class="ctxa-reading-like__pill h-[28px] min-w-[28px] flex items-center justify-center gap-[3px] rounded-ctxa-round text-[12px] font-700 leading-[1] tabular-nums"
+      class="ctxa-press__icon ctxa-reading-like__pill h-[28px] min-w-[28px] flex items-center justify-center gap-[3px] rounded-ctxa-round text-[12px] font-700 leading-[1] tabular-nums"
       :class="[
         liked ? 'ctxa-reading-like__pill--liked text-ctxa-accent-strong' : 'bg-ctxa-surface text-ctxa-ink-secondary',
         label ? 'px-[9px]' : 'px-0',

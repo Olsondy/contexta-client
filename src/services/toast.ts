@@ -1,10 +1,8 @@
 import { readonly, ref } from 'vue'
 
 export type ToastTone = 'plain' | 'success' | 'error'
-export type ToastPosition = 'top' | 'center'
 
 export interface ToastOptions {
-  outlined?: boolean
   /** A quieter second line, in the neutral toast ink. */
   detail?: string | null
 }
@@ -13,8 +11,6 @@ export interface ToastMessage {
   id: number
   text: string
   tone: ToastTone
-  position: ToastPosition
-  outlined: boolean
   detail: string | null
 }
 
@@ -28,10 +24,10 @@ let timer: ReturnType<typeof setTimeout> | undefined
 export const toastMessage = readonly(current)
 
 /** Show a brief message. A newer message replaces the current one instead of queueing. */
-export function showToast(text: string, tone: ToastTone = 'plain', duration = DEFAULT_DURATION, position: ToastPosition = 'top', options: ToastOptions = {}) {
+export function showToast(text: string, tone: ToastTone = 'plain', duration = DEFAULT_DURATION, options: ToastOptions = {}) {
   if (timer !== undefined)
     clearTimeout(timer)
-  current.value = { id: ++nextId, text, tone, position, outlined: options.outlined ?? false, detail: options.detail ?? null }
+  current.value = { id: ++nextId, text, tone, detail: options.detail ?? null }
   timer = setTimeout(dismissToast, duration)
 }
 

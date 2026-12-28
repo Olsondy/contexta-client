@@ -150,6 +150,20 @@ watch(learningViewState, (state, previous) => {
   else if (previous === 'loading')
     learningHandoff.value = pageVisible.value && motionPhase.value !== 'prepared'
 })
+// The wordbook and its progress arrive before the words, so the name and the count do not wait for them.
+const overviewReady = computed(() => learningViewState.value === 'content' || (
+  learningViewState.value === 'loading' && Boolean(currentWordbook.value) && learningSnapshot.value.progressReady
+))
+const overviewHandoff = ref(false)
+watch(overviewReady, (ready) => {
+  overviewHandoff.value = ready && pageVisible.value && motionPhase.value !== 'prepared'
+  if (ready && pageMounted.value)
+    animateCompletedCount(completedWordCount.value)
+}, { flush: 'sync' })
+// The blank cards are the word cards before their words. When there turns out to be nothing to deal they
+// stay just long enough to fade under the drawing.
+const fanWaiting = computed(() => learningViewState.value === 'loading')
+const fanRendered = computed(() => Boolean(currentWord.value) || fanWaiting.value || (learningHandoff.value && learningPlaceholderDrawn.value))
 watch(() => [currentWord.value?.releaseItemId, currentWord.value?.word, currentWord.value?.availability, activeWordbookId.value], () => audio.stop(), { flush: 'sync' })
 const currentWordProgress = ref<WordCardProgress | null>(null)
 const wordProgressLoading = ref(false)
@@ -758,9 +772,9 @@ function continueEntry(entry: ResumeEntry) {
       <!-- Top bar: a quiet way to another group, and how much of the wordbook is fully learnt. -->
       <view class="learning-topbar mt-[4px] h-[44px] flex flex-none items-center justify-between ctxa-motion-layer ctxa-stagger-0">
         <view
-          v-if="currentWord"
+          v-if="currentWord || fanWaiting"
           class="learning-shuffle min-h-[44px] inline-flex items-center gap-[6px] text-[13px] text-ctxa-ink-secondary font-700"
-          :class="{ 'learning-content--reveal': learningHandoff, 'opacity-40': !canChangeGroup }"
+          :class="{ 'opacity-40': !canChangeGroup }"
           hover-class="learning-shuffle--pressed"
           role="button"
           :aria-disabled="!canChangeGroup ? 'true' : undefined"
@@ -771,40 +785,58 @@ function continueEntry(entry: ResumeEntry) {
           <text>换一组</text>
         </view>
         <view v-else class="h-[44px]" />
-        <view
-          v-if="currentWord"
-          class="learning-completion h-[32px] inline-flex items-center gap-[3px] whitespace-nowrap text-[13px] text-ctxa-ink-secondary tracking-[0.01em]"
-          :class="{ 'learning-content--reveal': learningHandoff }"
-          role="text"
-          :aria-label="`${currentWordbook?.title ?? '当前词本'} 完整学完 ${completedWordCount} / ${vocabularyTotal}`"
-        >
-          <text class="leading-[1]" aria-hidden="true">
-            完整学完
-          </text>
-          <view class="learning-completion__number min-w-[1ch] overflow-hidden" aria-hidden="true">
-            <text
-              :key="displayedCompletedWordCount"
-              class="learning-completion__number-value block text-center text-ctxa-accent-strong font-800 leading-[1] tabular-nums"
-              :class="{ 'learning-completion__number-value--counting': completedCountAnimating }"
-            >
-              {{ displayedCompletedWordCount }}
+        <view v-if="overviewReady || fanWaiting" class="relative h-[32px] min-w-[92px] flex items-center justify-end">
+          <view
+            v-if="!overviewReady || overviewHandoff"
+            class="learning-wait pointer-events-none absolute right-0 top-[11px] h-[10px] w-[92px] rounded-[6px] bg-ctxa-surface-strong"
+            :class="{ 'learning-wait--done': overviewReady }"
+            aria-hidden="true"
+          />
+          <view
+            v-if="overviewReady"
+            class="learning-completion h-[32px] inline-flex items-center gap-[3px] whitespace-nowrap text-[13px] text-ctxa-ink-secondary tracking-[0.01em]"
+            :class="{ 'learning-content--reveal': overviewHandoff }"
+            role="text"
+            :aria-label="`${currentWordbook?.title ?? '当前词本'} 完整学完 ${completedWordCount} / ${vocabularyTotal}`"
+          >
+            <text class="leading-[1]" aria-hidden="true">
+              完整学完
+            </text>
+            <view class="learning-completion__number min-w-[1ch] overflow-hidden" aria-hidden="true">
+              <text
+                :key="displayedCompletedWordCount"
+                class="learning-completion__number-value block text-center text-ctxa-accent-strong font-800 leading-[1] tabular-nums"
+                :class="{ 'learning-completion__number-value--counting': completedCountAnimating }"
+              >
+                {{ displayedCompletedWordCount }}
+              </text>
+            </view>
+            <text class="leading-[1] tabular-nums" aria-hidden="true">
+              / {{ vocabularyTotal }}
             </text>
           </view>
-          <text class="leading-[1] tabular-nums" aria-hidden="true">
-            / {{ vocabularyTotal }}
-          </text>
         </view>
-        <view v-else-if="!learningPlaceholderDrawn" class="h-[32px] inline-flex items-center gap-[6px] text-[13px] text-ctxa-ink-tertiary" :aria-busy="learningViewState === 'loading'">
+        <view v-else-if="!learningPlaceholderDrawn" class="h-[32px] inline-flex items-center gap-[6px] text-[13px] text-ctxa-ink-tertiary">
           <text>完整学完 — / —</text>
         </view>
       </view>
 
       <!-- The wordbook's name fills the room above the cards. -->
       <view class="learning-title relative mb-[18px] min-h-0 flex-1 ctxa-motion-layer ctxa-stagger-1">
+        <view
+          v-if="(fanWaiting && !overviewReady) || (overviewReady && overviewHandoff)"
+          class="learning-wait pointer-events-none absolute bottom-0 left-0 right-0 top-0 flex flex-col items-center justify-center pb-[15px]"
+          :class="{ 'learning-wait--done': overviewReady }"
+          aria-hidden="true"
+        >
+          <view class="mt-[4px] h-[10px] w-[104px] rounded-[6px] bg-ctxa-surface-strong" />
+          <view class="mt-[19px] h-[28px] w-[82%] rounded-[9px] bg-ctxa-surface-strong" />
+          <view class="mt-[14px] h-[28px] w-[72%] rounded-[9px] bg-ctxa-surface-strong" />
+        </view>
         <CtxaWordbookTitle
-          v-if="currentWord && wordbookName"
+          v-if="overviewReady && wordbookName"
           ref="wordbookTitle"
-          :class="{ 'learning-content--reveal': learningHandoff }"
+          :class="{ 'learning-content--reveal': overviewHandoff }"
           :caption="wordbookCaption"
           :name="wordbookName"
           :compact="drawerCompact"
@@ -812,25 +844,35 @@ function continueEntry(entry: ResumeEntry) {
       </view>
 
       <view class="learning-fan relative flex-none ctxa-motion-layer ctxa-stagger-2" :style="{ height: `${fanHeight}px` }">
-        <view class="learning-fan__lift absolute bottom-0 left-[-16px] right-[-16px] top-0" :class="{ 'learning-content--reveal': learningHandoff }" :style="fanLiftStyle">
-          <CtxaWordFan
-            v-if="currentWord"
-            ref="fan"
-            :cards="fanCards"
-            :width="fanWidth"
-            :height="fanHeight"
-            :group-key="groupKey"
-            :direction="fanDirection"
-            :opened-index="openedFanIndex"
-            :instant="detailRendered"
-            :compact-scale="drawerCompact ? DRAWER_CARD_SCALE : null"
-            :reduced-motion="reducedMotion"
-            @swipe="changeGroup"
-            @open="openWord"
-          />
+        <view class="learning-fan__lift absolute bottom-0 left-[-16px] right-[-16px] top-0" :style="fanLiftStyle">
+          <view
+            v-if="fanRendered"
+            class="learning-fan__cards absolute bottom-0 left-0 right-0 top-0"
+            :class="{ 'learning-fan__cards--gone pointer-events-none': !currentWord && !fanWaiting }"
+            :role="fanWaiting ? 'status' : undefined"
+            :aria-busy="fanWaiting ? 'true' : undefined"
+            :aria-label="fanWaiting ? '正在准备学习内容' : undefined"
+          >
+            <CtxaWordFan
+              ref="fan"
+              :cards="fanCards"
+              :width="fanWidth"
+              :height="fanHeight"
+              :group-key="groupKey"
+              :direction="fanDirection"
+              :opened-index="openedFanIndex"
+              :instant="detailRendered"
+              :compact-scale="drawerCompact ? DRAWER_CARD_SCALE : null"
+              :reduced-motion="reducedMotion"
+              :still="!currentWord && !fanWaiting"
+              @swipe="changeGroup"
+              @open="openWord"
+            />
+          </view>
           <view
             v-else-if="learningViewState === 'login'"
             class="absolute bottom-[10px] left-[16px] right-[16px] top-[10px] flex flex-col items-center justify-center overflow-hidden border border-ctxa-line rounded-ctxa-md border-solid bg-ctxa-surface px-ctxa-6 text-center shadow-ctxa-card"
+            :class="{ 'learning-content--reveal': learningHandoff }"
             aria-live="polite"
           >
             <text class="block text-[19px] text-ctxa-ink font-700 leading-[1.4]">
@@ -845,20 +887,6 @@ function continueEntry(entry: ResumeEntry) {
               </CtxaButton>
             </view>
           </view>
-        </view>
-        <view
-          v-if="learningViewState === 'loading' || learningHandoff"
-          class="word-fan__skeleton pointer-events-none absolute bottom-[10px] left-[50%] top-[10px] w-[64%] flex flex-col items-center justify-center gap-[20px] overflow-hidden border border-ctxa-line rounded-ctxa-md border-solid bg-ctxa-surface shadow-ctxa-card"
-          :class="{ 'word-fan__skeleton--hidden': learningViewState !== 'loading' }"
-          :aria-hidden="learningViewState !== 'loading'"
-          :aria-busy="learningViewState === 'loading'"
-          role="status"
-          aria-label="正在准备学习内容"
-        >
-          <view class="h-[36px] w-[58%] rounded-[8px] bg-ctxa-surface-muted" aria-hidden="true" />
-          <text class="text-center text-[13px] text-ctxa-ink-secondary" aria-hidden="true">
-            正在准备学习内容…
-          </text>
         </view>
       </view>
 
@@ -1042,13 +1070,18 @@ function continueEntry(entry: ResumeEntry) {
   to { opacity: 1; }
 }
 
-.word-fan__skeleton {
-  margin-left: -32%;
-  transition: opacity 200ms ease;
+.learning-wait {
+  transition: opacity 120ms ease;
 }
 
-.word-fan__skeleton--hidden {
+.learning-wait--done,
+.learning-fan__cards--gone {
   opacity: 0;
+}
+
+.learning-shuffle,
+.learning-fan__cards {
+  transition: opacity 200ms ease;
 }
 
 .learning-fan__lift,
@@ -1108,7 +1141,9 @@ function continueEntry(entry: ResumeEntry) {
     animation: none;
   }
 
-  .word-fan__skeleton {
+  .learning-wait,
+  .learning-shuffle,
+  .learning-fan__cards {
     transition: none;
   }
 }

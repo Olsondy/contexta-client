@@ -30,8 +30,8 @@ const changed = computed(() => enabled.value !== props.plan.enabled || fields.so
             <text class="text-[14px] text-ctxa-ink-secondary">
               {{ enabled ? '已开启' : '已关闭' }}
             </text>
-            <view class="h-[28px] w-[48px] flex items-center rounded-ctxa-round px-[3px]" :class="enabled ? 'justify-end bg-ctxa-accent' : 'justify-start bg-ctxa-surface-strong'">
-              <view class="h-[22px] w-[22px] rounded-ctxa-round bg-ctxa-surface" />
+            <view class="goal-switch h-[28px] w-[48px] flex items-center rounded-ctxa-round px-[3px]" :class="enabled ? 'goal-switch--on bg-ctxa-accent' : 'bg-ctxa-surface-strong'">
+              <view class="goal-switch__thumb h-[22px] w-[22px] rounded-ctxa-round bg-ctxa-surface" />
             </view>
           </view>
         </view>
@@ -64,4 +64,8 @@ const changed = computed(() => enabled.value !== props.plan.enabled || fields.so
 .goal-field:last-child { border-bottom: 0; }
 .goal-field__input { box-sizing: border-box; line-height: normal; }
 .goal-field__input:focus-visible { outline: 3px solid var(--ctxa-focus); outline-offset: -3px; }
+.goal-switch { transition: background-color 180ms var(--ctxa-ease); }
+.goal-switch__thumb { transition: transform 180ms var(--ctxa-ease); }
+.goal-switch--on .goal-switch__thumb { transform: translateX(20px); }
+@media (prefers-reduced-motion: reduce) { .goal-switch, .goal-switch__thumb { transition: none; } }
 </style>

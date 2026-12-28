@@ -38,7 +38,10 @@ const props = defineProps<{
   /** Size of the fan area, known by the page; the fan never has to measure itself. */
   width: number
   height: number
-  /** Changes whenever another group is shown; the change plays the deal animation. */
+  /**
+   * Changes whenever another group is shown; the change plays the deal animation. Empty while the
+   * words are unknown: the fan then holds four blank cards, and the words are printed on those cards.
+   */
   groupKey: string
   /** 1: the new group follows (swipe left), -1: it precedes. */
   direction: 1 | -1
@@ -53,6 +56,8 @@ const props = defineProps<{
    */
   compactScale?: number | null
   reducedMotion?: boolean
+  /** The waiting fan has been hidden by the page: no light runs over cards nobody sees. */
+  still?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -68,10 +73,17 @@ const EASE_SPRING = 'cubic-bezier(0.34, 1.56, 0.64, 1)'
 const CARD_MAX_HEIGHT = 344
 const CARD_RATIO = 0.68
 const OFF_SCREEN = 440
+const EASE_SETTLE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+const BLANK_CARDS: WordFanCard[] = Array.from({ length: 4 }, (_, index) => ({ key: `blank-${index}`, word: '', saved: false, priority: null }))
+const BLANK_WIDTHS = ['46%', '56%', '44%', '52%']
 
 const instance = getCurrentInstance()
 const size = computed(() => ({ width: props.width, height: props.height }))
-const shown = ref<WordFanCard[]>(props.cards)
+const waiting = computed(() => !props.groupKey)
+const shown = ref<WordFanCard[]>(waiting.value ? BLANK_CARDS : props.cards)
+// Set while the cards on screen are the ones that waited: which blank card the first word took. They keep
+// that identity until the next deal, so printing the words never replaces or moves a card.
+const blankOffset = ref<number | null>(waiting.value ? 0 : null)
 const poses = ref<Pose[]>([])
 const transitions = ref<string[]>([])
 const fading = ref(false)
@@ -158,7 +170,7 @@ function cardStyle(index: number) {
     'height': `${height}px`,
     'margin-left': `${-width / 2}px`,
     'z-index': z[index] ?? index + 1,
-    'opacity': fading.value || opened ? 0 : 1,
+    'opacity': fading.value || opened || isLeaving(shown.value[index]) ? 0 : 1,
     'transition': revealed.value === index ? 'none' : transitions.value[index] || 'opacity 220ms ease',
     'transform': pose ? `translate3d(${pose.x}px, ${pose.y}px, 0) rotate(${pose.r}deg) scale(${pose.s})` : 'none',
   }
@@ -170,6 +182,50 @@ function wordStyle(word: string) {
   return { 'font-size': `${Math.round(30 * k * scale)}px` }
 }
 
+function cardKey(card: WordFanCard, index: number) {
+  return blankOffset.value === null ? card.key : `blank-${index + blankOffset.value}`
+}
+
+/** A blank card with no word to take: it fades out while the others close the gap. */
+function isLeaving(card: WordFanCard) {
+  return !waiting.value && !card.word && !card.unlock
+}
+
+function hold() {
+  timers.forEach(clearTimeout)
+  timers.clear()
+  busy.value = false
+  fading.value = false
+}
+
+function showBlanks() {
+  hold()
+  blankOffset.value = 0
+  shown.value = BLANK_CARDS
+  rest()
+}
+
+function printWords(next: WordFanCard[]) {
+  if (next.length >= BLANK_CARDS.length || props.reducedMotion) {
+    shown.value = next
+    rest()
+    return
+  }
+  // The last group can be short: the words take the front cards, and the ones left over fade away.
+  const offset = 1
+  busy.value = true
+  shown.value = BLANK_CARDS.map((blank, index) => next[index - offset] ?? blank)
+  const target = slotsFor(next.length).poses
+  poses.value = slotsFor(BLANK_CARDS.length).poses.map((pose, index) => target[index - offset] ?? pose)
+  transitions.value = BLANK_CARDS.map(() => `transform 260ms ${EASE_SETTLE}, opacity 200ms ease`)
+  later(() => {
+    blankOffset.value = offset
+    shown.value = props.cards
+    rest()
+    busy.value = false
+  }, 280)
+}
+
 function deal(next: WordFanCard[], direction: 1 | -1) {
   timers.forEach(clearTimeout)
   timers.clear()
@@ -177,6 +233,7 @@ function deal(next: WordFanCard[], direction: 1 | -1) {
   if (props.reducedMotion || !size.value.height) {
     fading.value = true
     later(() => {
+      blankOffset.value = null
       shown.value = next
       rest()
       later(() => {
@@ -199,6 +256,7 @@ function deal(next: WordFanCard[], direction: 1 | -1) {
   }, 270)
   // 3. the new pile waits beyond the other edge, then slides in
   later(() => {
+    blankOffset.value = null
     shown.value = next
     const total = next.length
     poses.value = next.map((_, index) => ({ ...pileOf(total, index, -out * OFF_SCREEN), r: -out * 14 }))
@@ -223,11 +281,18 @@ function deal(next: WordFanCard[], direction: 1 | -1) {
 watch(() => props.groupKey, (key, previous) => {
   if (key === previous)
     return
-  if (!previous || !shown.value.length || props.instant) {
-    timers.forEach(clearTimeout)
-    timers.clear()
-    busy.value = false
-    fading.value = false
+  if (!key) {
+    showBlanks()
+    return
+  }
+  if (!previous) {
+    hold()
+    printWords(props.cards)
+    return
+  }
+  if (!shown.value.length || props.instant) {
+    hold()
+    blankOffset.value = null
     shown.value = props.cards
     rest()
     return
@@ -285,12 +350,12 @@ function cardFrame(index: number): Promise<WordFanFrame | null> {
 }
 
 function onSwipe({ direction }: { direction: 1 | -1 }) {
-  if (!busy.value)
+  if (!busy.value && !waiting.value)
     emit('swipe', direction)
 }
 
 function onCardTap(index: number) {
-  if (!busy.value)
+  if (!busy.value && !waiting.value)
     emit('open', index)
 }
 
@@ -383,7 +448,7 @@ module.exports = {
 <template>
   <view
     class="ctxa-word-fan absolute bottom-0 left-0 right-0 top-0"
-    :data-disabled="busy"
+    :data-disabled="busy || waiting"
     @touchstart="fanDrag.touchstart"
     @touchmove="fanDrag.touchmove"
     @touchend="fanDrag.touchend"
@@ -392,17 +457,34 @@ module.exports = {
     <view class="ctxa-word-fan__track absolute bottom-0 left-0 right-0 top-0">
       <view
         v-for="(card, index) in shown"
-        :key="card.key"
+        :key="cardKey(card, index)"
         class="ctxa-word-fan__card absolute left-[50%] top-0 box-border overflow-hidden border border-ctxa-line rounded-ctxa-md border-solid bg-ctxa-surface shadow-ctxa-card"
         :class="{ 'ctxa-word-fan__card--unlock': card.unlock }"
         :style="cardStyle(index)"
-        role="button"
-        :aria-label="card.unlock ? `还有 ${card.unlock.remainingWordCount} 个词需要词本权益，${card.unlock.action}` : `${card.word}，轻触展开`"
+        :role="card.word || card.unlock ? 'button' : undefined"
+        :aria-hidden="card.word || card.unlock ? undefined : 'true'"
+        :aria-label="!card.word && !card.unlock ? undefined : card.unlock ? `还有 ${card.unlock.remainingWordCount} 个词需要词本权益，${card.unlock.action}` : `${card.word}，轻触展开`"
         @tap="onCardTap(index)"
       >
         <view
+          v-if="blankOffset !== null"
+          class="ctxa-word-fan__blank pointer-events-none absolute bottom-0 left-0 right-0 top-0 flex items-center justify-center"
+          :class="{ 'ctxa-word-fan__blank--printed': !waiting }"
+          aria-hidden="true"
+        >
+          <view class="relative h-[18px] overflow-hidden rounded-[6px] bg-ctxa-surface-strong" :style="{ width: BLANK_WIDTHS[index + blankOffset] }">
+            <!-- Only the two front cards catch the light, and not before 400ms: a quick load never shows it. -->
+            <view
+              v-if="waiting && !still && (index === 1 || index === 2)"
+              class="ctxa-word-fan__sweep absolute bottom-0 left-0 right-0 top-0"
+              :class="{ 'ctxa-word-fan__sweep--late': index === 2 }"
+            />
+          </view>
+        </view>
+        <view
           v-if="card.unlock"
           class="absolute bottom-0 left-0 right-0 top-0 flex flex-col items-center justify-center gap-[10px] px-[20px] text-center"
+          :class="{ 'ctxa-content-reveal': blankOffset !== null }"
         >
           <view class="h-[48px] w-[48px] flex items-center justify-center border border-ctxa-line rounded-[15px] border-solid" aria-hidden="true">
             <view class="i-ph-lock-simple h-[24px] w-[24px] text-ctxa-accent" />
@@ -417,18 +499,18 @@ module.exports = {
             {{ card.unlock.action }} ›
           </text>
         </view>
-        <template v-else>
+        <template v-else-if="card.word">
           <!-- Saved state reads at a glance: outline heart when not saved, filled when saved (not colour alone). -->
           <view
             class="absolute left-[12px] top-[12px] h-[16px] w-[16px]"
-            :class="card.saved ? 'i-ph-heart-fill' : 'i-ph-heart'"
+            :class="[card.saved ? 'i-ph-heart-fill' : 'i-ph-heart', { 'ctxa-content-reveal': blankOffset !== null }]"
             :style="{ color: card.saved ? 'var(--ctxa-favourite)' : 'var(--ctxa-ink-tertiary)' }"
             :aria-label="card.saved ? '已收藏' : '未收藏'"
           />
           <view
             v-if="card.priority"
             class="ctxa-word-fan__bars absolute right-[14px] top-[14px] flex items-end gap-[3px]"
-            :class="`ctxa-word-fan__bars--${card.priority}`"
+            :class="[`ctxa-word-fan__bars--${card.priority}`, { 'ctxa-content-reveal': blankOffset !== null }]"
             aria-hidden="true"
           >
             <view
@@ -438,7 +520,7 @@ module.exports = {
               :class="{ 'ctxa-word-fan__bar--on': segment <= (card.priority === 'high' ? 3 : card.priority === 'medium' ? 2 : 1) }"
             />
           </view>
-          <view class="absolute bottom-0 left-0 right-0 top-0 flex items-center justify-center px-[12px]">
+          <view class="absolute bottom-0 left-0 right-0 top-0 flex items-center justify-center px-[12px]" :class="{ 'ctxa-content-reveal': blankOffset !== null }">
             <text
               class="ctxa-type-word max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-ctxa-ink"
               :style="wordStyle(card.word)"
@@ -461,6 +543,39 @@ module.exports = {
   backface-visibility: hidden;
   outline: 1px solid transparent;
   -webkit-tap-highlight-color: transparent;
+}
+
+.ctxa-word-fan__blank {
+  transition: opacity 120ms ease;
+}
+
+.ctxa-word-fan__blank--printed {
+  opacity: 0;
+}
+
+.ctxa-word-fan__sweep {
+  background-image: linear-gradient(90deg, transparent, var(--ctxa-shimmer), transparent);
+  transform: translateX(-100%);
+  animation: ctxa-word-fan-sweep 1.4s ease-in-out 400ms infinite;
+}
+
+.ctxa-word-fan__sweep--late {
+  animation-delay: 520ms;
+}
+
+@keyframes ctxa-word-fan-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctxa-word-fan__blank {
+    transition: none;
+  }
+
+  .ctxa-word-fan__sweep {
+    animation: none;
+  }
 }
 
 .ctxa-word-fan__card--unlock {

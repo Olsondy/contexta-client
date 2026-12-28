@@ -69,8 +69,8 @@ function questionToLegacy(question: LearningQuestionV1): LearningQuestion {
       prompt: question.statement.en,
       promptTranslation: question.statement.zh,
       choices: [
-        { id: 'true', label: '正确', translation: 'True', analysis: question.solution.explanationZh, correct },
-        { id: 'false', label: '错误', translation: 'False', analysis: question.solution.explanationZh, correct: !correct },
+        { id: 'true', label: '相符', translation: 'Yes', analysis: question.solution.explanationZh, correct },
+        { id: 'false', label: '不符', translation: 'No', analysis: question.solution.explanationZh, correct: !correct },
       ],
       translation: question.context.translationZh,
       contextAnalysis: question.solution.explanationZh,
@@ -79,7 +79,7 @@ function questionToLegacy(question: LearningQuestionV1): LearningQuestion {
         overview: question.solution.explanationZh,
         correctPoint: question.solution.explanationZh,
         distractorPoint: '该判断与题目语境不一致。',
-        conclusion: correct ? '本题判断为正确。' : '本题判断为错误。',
+        conclusion: correct ? '这句话符合原文。' : '这句话不符合原文。',
       },
     }
   }

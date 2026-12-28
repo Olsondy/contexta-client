@@ -8,6 +8,8 @@ const props = withDefaults(defineProps<{
   correct?: boolean
   incorrect?: boolean
   disabled?: boolean
+  /** False when an earlier result is shown again, so its mark does not replay. */
+  animateResult?: boolean
 }>(), {
   hint: undefined,
   hintVisible: false,
@@ -16,6 +18,7 @@ const props = withDefaults(defineProps<{
   correct: false,
   incorrect: false,
   disabled: false,
+  animateResult: true,
 })
 
 const emit = defineEmits<{
@@ -106,8 +109,8 @@ function handleTap() {
       </text>
     </view>
     <view class="choice__state ml-[10px] h-[22px] w-[22px] flex flex-none items-center justify-center text-[19px]" :class="STATE_CLASSES[stateColor ?? 'accent'].ink" aria-hidden="true">
-      <view v-if="correct" class="choice__state-enter i-hugeicons-tick-01" />
-      <view v-else-if="incorrect" class="i-hugeicons-multiplication-sign animate-head-shake" />
+      <view v-if="correct" class="i-hugeicons-tick-01" :class="{ 'choice__state-enter': animateResult }" />
+      <view v-else-if="incorrect" class="i-hugeicons-multiplication-sign" :class="{ 'animate-head-shake': animateResult }" />
       <view v-else-if="selected" class="choice__dot h-[9px] w-[9px] rounded-full bg-ctxa-accent" />
     </view>
   </view>

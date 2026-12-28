@@ -15,6 +15,7 @@ declare module 'vue' {
     CtxaAudioPlay: typeof import('./components/ctxa/AudioPlay.vue')['default']
     CtxaBadgeArt: typeof import('./components/ctxa/BadgeArt.vue')['default']
     CtxaBadgeAwardDialog: typeof import('./components/ctxa/BadgeAwardDialog.vue')['default']
+    CtxaBlankChoice: typeof import('./components/ctxa/BlankChoice.vue')['default']
     CtxaBottomNav: typeof import('./components/ctxa/BottomNav.vue')['default']
     CtxaBottomSheet: typeof import('./components/ctxa/BottomSheet.vue')['default']
     CtxaBrandIntro: typeof import('./components/ctxa/BrandIntro.vue')['default']

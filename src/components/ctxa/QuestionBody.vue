@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { SessionChoicePresentation, SessionQuestionPresentation } from '@/domain/session-presentation'
+import type { SessionQuestionPresentation } from '@/domain/session-presentation'
+import { blankChoiceState } from '@/domain/session-presentation'
 
 // The context passage, the question and its choices, shared by practice and the challenge page
 // (Client ADR 0044 §5). Answering, saving and navigation stay with the page.
@@ -26,22 +27,12 @@ const emit = defineEmits<{
   play: [audioAssetId: string]
 }>()
 
-function judgmentAriaLabel(choice: SessionChoicePresentation): string {
-  if (!props.answered)
-    return choice.label
-  const selected = !props.revealed && props.selectedChoiceId === choice.id
-  if (choice.correct)
-    return selected ? `${choice.label}，你的选择，正确答案` : `${choice.label}，正确答案`
-  return selected ? `${choice.label}，你的选择，错误` : choice.label
-}
-
-function judgmentMarkClass(choice: SessionChoicePresentation): string {
-  if (!props.answered || !props.animateResult)
-    return ''
-  if (choice.correct)
-    return 'animate-settle-in'
-  return props.selectedChoiceId === choice.id ? 'animate-head-shake' : ''
-}
+const blank = computed(() => blankChoiceState({
+  choices: props.question.choices,
+  selectedChoiceId: props.selectedChoiceId,
+  answered: props.answered,
+  revealed: Boolean(props.revealed),
+}))
 </script>
 
 <template>
@@ -98,53 +89,33 @@ function judgmentMarkClass(choice: SessionChoicePresentation): string {
         </view>
       </view>
 
-      <view
-        class="choice-list flex"
-        :class="question.questionType === 'true-false.v1' ? 'choice-list--judgment mt-[20px] flex-row justify-center gap-[28px]' : 'mt-[17px] flex-col gap-ctxa-2'"
-      >
-        <template v-if="question.questionType === 'true-false.v1'">
-          <view
-            v-for="choice in question.choices"
-            :key="choice.id"
-            class="judgment-option box-border h-[64px] w-[104px] flex cursor-pointer items-center justify-center rounded-ctxa-sm"
-            :class="{
-              'judgment-option--selected': !answered && selectedChoiceId === choice.id,
-              'judgment-option--correct': answered && choice.correct,
-              'judgment-option--incorrect': answered && selectedChoiceId === choice.id && !choice.correct,
-              'judgment-option--dimmed': answered && !choice.correct && selectedChoiceId !== choice.id,
-              'judgment-option--disabled': disabled,
-            }"
-            role="button"
-            :tabindex="disabled ? -1 : 0"
-            :aria-disabled="disabled"
-            :aria-pressed="!revealed && selectedChoiceId === choice.id"
-            :aria-label="judgmentAriaLabel(choice)"
-            @tap="emit('choose', choice.id)"
-          >
-            <view class="judgment-option__ring box-border h-[48px] w-[48px] flex items-center justify-center border border-ctxa-line rounded-ctxa-round border-solid bg-transparent text-[20px] text-ctxa-ink-secondary" aria-hidden="true">
-              <view :class="judgmentMarkClass(choice)">
-                <view v-if="choice.id === 'true'" class="i-hugeicons-tick-01" />
-                <view v-else class="i-hugeicons-multiplication-sign" />
-              </view>
-            </view>
-          </view>
-        </template>
-        <template v-else>
-          <CtxaChoiceRow
-            v-for="(choice, index) in question.choices"
-            :key="choice.id"
-            :label="choice.label"
-            :hint="choice.translation"
-            :hint-visible="translationsOpen"
-            :marker="String.fromCharCode(65 + index)"
-            :selected="selectedChoiceId === choice.id"
-            :correct="answered && choice.correct"
-            :incorrect="answered && selectedChoiceId === choice.id && !choice.correct"
-            :disabled="disabled"
-            :animate-result="animateResult"
-            @click="emit('choose', choice.id)"
-          />
-        </template>
+      <view v-if="question.questionType === 'true-false.v1'" class="mt-[20px]">
+        <CtxaBlankChoice
+          before="这句话"
+          after="符合原文？"
+          :options="question.choices"
+          :value="blank.value"
+          :status="blank.status"
+          :disabled="disabled"
+          :animate-result="animateResult"
+          @choose="emit('choose', $event)"
+        />
+      </view>
+      <view v-else class="choice-list mt-[17px] flex flex-col gap-ctxa-2">
+        <CtxaChoiceRow
+          v-for="(choice, index) in question.choices"
+          :key="choice.id"
+          :label="choice.label"
+          :hint="choice.translation"
+          :hint-visible="translationsOpen"
+          :marker="String.fromCharCode(65 + index)"
+          :selected="selectedChoiceId === choice.id"
+          :correct="answered && choice.correct"
+          :incorrect="answered && selectedChoiceId === choice.id && !choice.correct"
+          :disabled="disabled"
+          :animate-result="animateResult"
+          @click="emit('choose', choice.id)"
+        />
       </view>
     </view>
   </view>
@@ -162,50 +133,5 @@ function judgmentMarkClass(choice: SessionChoicePresentation): string {
 .translation-assist:focus-visible {
   outline: 2px solid var(--ctxa-focus);
   outline-offset: -2px;
-}
-
-.judgment-option--disabled {
-  cursor: default;
-}
-
-.judgment-option--dimmed {
-  opacity: 0.62;
-}
-
-.judgment-option__ring {
-  transition: transform 160ms var(--ctxa-ease), border-color 160ms var(--ctxa-ease);
-}
-
-.judgment-option--selected .judgment-option__ring {
-  border: 2px solid var(--ctxa-accent);
-  color: var(--ctxa-accent-strong);
-}
-
-.judgment-option--correct .judgment-option__ring {
-  border: 2px solid var(--ctxa-positive);
-  color: var(--ctxa-positive);
-}
-
-.judgment-option--incorrect .judgment-option__ring {
-  border: 2px dashed var(--ctxa-negative);
-  color: var(--ctxa-negative);
-}
-
-/* #ifdef H5 */
-/* Keyboard focus follows the visible circle; tapping must not frame the rectangular hit area. */
-.judgment-option:focus-visible .judgment-option__ring {
-  outline: 2px solid var(--ctxa-focus);
-  outline-offset: 4px;
-}
-/* #endif */
-
-.judgment-option:active:not(.judgment-option--disabled) .judgment-option__ring {
-  transform: scale(0.94);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .judgment-option:active:not(.judgment-option--disabled) .judgment-option__ring {
-    transform: none;
-  }
 }
 </style>

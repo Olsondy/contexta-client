@@ -10,6 +10,7 @@ import { getAccountOperationMessage } from '@/domain/account'
 import { describeAccountLevel, isLevelShown } from '@/domain/account-level'
 import { describeEntitlements, describeMembership } from '@/domain/entitlements'
 import { describeBadgeGallery } from '@/domain/growth-badges'
+import { hasPaidWordbook } from '@/domain/wordbook-access'
 import { getAccountAvatarFallbackUrl } from '@/services/account-avatar-fallback'
 import { bootstrapApplication } from '@/services/application-bootstrap'
 import { showToast } from '@/services/toast'
@@ -137,6 +138,9 @@ async function loadGrowthRecords(options: { force?: boolean } = {}) {
     const accountId = account.currentAccount.value?.id
     if (!accountId || !account.isAuthenticated.value)
       return
+    // 我的 has read the catalog already; a page opened directly reads it for the membership row.
+    if (!learningSnapshot.value.wordbooksReady)
+      void learning.loadWordbooks().catch(() => {})
     await learning.loadGrowth()
       .then(() => {
         if (version === growthGeneration && account.currentAccount.value?.id === accountId)
@@ -175,6 +179,10 @@ const membership = computed(() => (
   membershipRead.value && membershipRead.value.accountId === account.currentAccount.value?.id
     ? membershipRead.value.value
     : undefined
+))
+/** A member always sees the plan and its expiry; the way to open one needs a published paid wordbook. */
+const showMembershipRow = computed(() => (
+  Boolean(membership.value) || (membership.value === null && hasPaidWordbook(learningSnapshot.value.wordbooks))
 ))
 
 function loadMembership() {
@@ -513,7 +521,7 @@ function confirmCancelClosure() {
             </text>
           </view>
           <view
-            v-if="membership !== undefined"
+            v-if="showMembershipRow"
             class="archive-row min-h-[56px] flex items-center justify-between gap-ctxa-3 border-0 border-t border-ctxa-line border-solid px-ctxa-4"
             role="button"
             tabindex="0"

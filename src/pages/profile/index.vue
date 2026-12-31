@@ -25,6 +25,7 @@ import { describeMembership } from '@/domain/entitlements'
 import { describeBadgeGallery } from '@/domain/growth-badges'
 import { describePracticeSummary } from '@/domain/practice-summary'
 import { describeResumeTarget } from '@/domain/resume'
+import { hasPaidWordbook } from '@/domain/wordbook-access'
 import { describeWordbookDetail, describeWordbookWords } from '@/domain/wordbook-detail'
 import { getAccountAvatarFallbackUrl } from '@/services/account-avatar-fallback'
 import { formatCacheSize, useAppCacheService } from '@/services/app-cache'
@@ -103,6 +104,11 @@ const membership = computed(() => (
   membershipRead.value && membershipRead.value.accountId === account.currentAccount.value?.id
     ? membershipRead.value.value
     : undefined
+))
+
+/** Only a known non-member sees the row, and only while a paid wordbook is published. */
+const showMembershipEntry = computed(() => (
+  !loginRequired.value && membership.value === null && hasPaidWordbook(learningSnapshot.value.wordbooks)
 ))
 
 /** Optional detail: a failed read keeps the last known state and shows no membership row. */
@@ -875,9 +881,9 @@ onHide(() => {
             </view>
           </template>
         </CtxaAccountHeader>
-        <!-- Only a known non-member sees this; members carry the seal and renew from 我的档案. -->
+        <!-- Members carry the seal instead and renew from 我的档案. -->
         <view
-          v-if="!loginRequired && membership === null"
+          v-if="showMembershipEntry"
           class="profile-member-row min-h-[64px] flex items-center gap-ctxa-3 rounded-ctxa-lg bg-ctxa-surface px-ctxa-4 py-ctxa-3"
           role="button"
           tabindex="0"

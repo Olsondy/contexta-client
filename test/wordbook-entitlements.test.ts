@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { HttpRequestError } from '../src/api/request'
 import { createRemoteLearningRepository, LEARNING_API_PATHS } from '../src/data/learning'
 import { describeEntitlements, describeMembership, formatRedemptionCode, RedemptionError, renewalTerm } from '../src/domain/entitlements'
+import { hasPaidWordbook } from '../src/domain/wordbook-access'
 import { describeWordbookDetail } from '../src/domain/wordbook-detail'
 
 interface ContractFixture {
@@ -204,5 +205,14 @@ describe('entitlement presentation', () => {
     expect(describeWordbookDetail({ ...base, learnable: 'all', accessExpiresAt: null }, new Date()).access)
       .toEqual({ kind: 'unlocked', term: '永久' })
     expect(describeWordbookDetail({ ...base, accessTier: 'free' }, new Date()).access).toBeNull()
+  })
+})
+
+describe('membership entries', () => {
+  it('needs a published paid wordbook in the catalog', () => {
+    expect(hasPaidWordbook([])).toBe(false)
+    expect(hasPaidWordbook([{ accessTier: 'free', availability: 'available' }, {}])).toBe(false)
+    expect(hasPaidWordbook([{ accessTier: 'paid', availability: 'revoked' }])).toBe(false)
+    expect(hasPaidWordbook([{ accessTier: 'free' }, { accessTier: 'paid', availability: 'available' }])).toBe(true)
   })
 })

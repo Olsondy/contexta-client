@@ -30,6 +30,16 @@ export function isTrialOnly(wordbook: WordbookAccess | null | undefined): boolea
   return wordbook?.accessTier === 'paid' && wordbook.learnable === 'trial'
 }
 
+/**
+ * Whether the catalog sells anything: memberships cover paid wordbooks only, so the open-membership
+ * entries appear with the first published one (Client ADR 0043 §3). A revoked wordbook does not count.
+ */
+export function hasPaidWordbook(
+  wordbooks: ReadonlyArray<WordbookAccess & { availability?: 'available' | 'revoked' }>,
+): boolean {
+  return wordbooks.some(wordbook => wordbook.accessTier === 'paid' && wordbook.availability !== 'revoked')
+}
+
 /** The access state a wordbook surface shows: free books show nothing. */
 export type WordbookAccessBadge = { kind: 'trial', trialWordCount: number } | { kind: 'unlocked' } | null
 

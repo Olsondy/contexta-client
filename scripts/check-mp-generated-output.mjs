@@ -14,7 +14,7 @@ const { values: { env: packageEnvironment }, positionals } = parseArgs({
 const apiOrigins = { staging: 'https://api-staging.mycontexta.com', production: 'https://api.mycontexta.com' }
 if (!Object.hasOwn(apiOrigins, packageEnvironment))
   throw new Error('--env must be staging or production')
-const outputRoot = positionals[0] || 'dist/build/mp-weixin'
+const outputRoot = positionals[0] || `dist/build/mp-weixin-${packageEnvironment}`
 
 const primaryPages = ['pages/index', 'pages/saved/index', 'pages/today/index', 'pages/profile/index']
 const secondaryPages = ['pages/account/index', 'pages/badges/index', 'pages/buddies/index', 'pages/onboarding/index', 'pages/session/index', 'pages/wordbooks/index']

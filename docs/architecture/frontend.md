@@ -81,13 +81,13 @@ H5 与微信编译器会生成不同的 `src/pages.json` / `src/manifest.json`�
 
 ### 微信打包与发布
 
-打包命令决定小程序连接的接口，构建后自动检查生成产物：
+打包命令决定小程序连接的接口和输出目录，构建后自动检查生成产物。两个目录互不覆盖，在微信开发者工具中分别导入：
 
-| 命令 | 开发版 / 体验版 | 正式版 | 用途 |
-| --- | --- | --- | --- |
-| `pnpm dev:mp-weixin` | `.env.development.local` 的 `VITE_API_BASE_URL` | — | 本地联调 |
-| `pnpm build:mp-weixin:staging` | `https://api-staging.mycontexta.com` | `https://api.mycontexta.com` | 体验版测试 |
-| `pnpm build:mp-weixin:production`（同 `pnpm build`） | `https://api.mycontexta.com` | `https://api.mycontexta.com` | 真机验证 production、提交审核和发布 |
+| 命令 | 输出目录 | 开发版 / 体验版 | 正式版 | 用途 |
+| --- | --- | --- | --- | --- |
+| `pnpm dev:mp-weixin` | `dist/dev/mp-weixin` | `.env.development.local` 的 `VITE_API_BASE_URL` | — | 本地联调 |
+| `pnpm build:mp-weixin:staging` | `dist/build/mp-weixin-staging` | `https://api-staging.mycontexta.com` | `https://api.mycontexta.com` | 体验版测试 |
+| `pnpm build:mp-weixin:production`（同 `pnpm build`） | `dist/build/mp-weixin-production` | `https://api.mycontexta.com` | `https://api.mycontexta.com` | 真机验证 production、提交审核和发布 |
 
 地址来自 `.env.staging` 或 `.env.production` 的 `VITE_API_BASE_URL`。正式版始终使用 `VITE_API_BASE_URL_PRODUCTION`：`adapters/wechat-environment.ts` 读取 `wx.getAccountInfoSync().miniProgram.envVersion`，`config/account-runtime.ts` 在模块初始化时选择并冻结地址，误发布 staging 包也不会让用户连到 staging。两个地址必须齐全且使用 HTTPS；无法读取或识别微信环境时停止初始化，不回退到另一环境或 Mock。本地开发不读取微信环境，缺少地址时拒绝启动，不默认为 staging。账户、上传、学习、伙伴等所有认证请求共享同一配置与会话边界；网络失败不触发换环境。
 

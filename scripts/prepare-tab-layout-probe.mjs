@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 
 // Clone a built package so the running compiler and application sources stay untouched.
-const source = resolve('dist/build/mp-weixin')
+const source = resolve('dist/build/mp-weixin-production')
 const config = JSON.parse(readFileSync(`${source}/app.json`, 'utf8'))
 const tabs = config.tabBar?.list
 assert(config.tabBar?.custom && tabs?.length === 4, 'Build the current WeChat application first.')

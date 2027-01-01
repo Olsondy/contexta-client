@@ -74,7 +74,7 @@ describe('locked Server client contract', () => {
       themeName: '会议与谈判',
     })
     expect(wordbook.exam).toBeUndefined()
-    expect(track.question.exam).toBeUndefined()
+    expect(track.question?.exam).toBeUndefined()
     expect(track.frequencyByExam).toBeUndefined()
     expect(getTrackLearningPriority(track)).toBe(track.learningPriority)
 

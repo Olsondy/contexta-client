@@ -39,17 +39,25 @@ const emit = defineEmits<{
   related: []
   play: [assetId: string]
   like: []
+  retry: []
 }>()
+
+const READING_LINE_WIDTHS = ['100%', '94%', '98%', '90%', '96%', '56%']
 
 const revoked = computed(() => props.track.availability === 'revoked')
 const priorityMeta = computed(() => (props.priority ? learningPriorityMeta[props.priority] : null))
 const relatedVocabulary = computed(() => (revoked.value ? [] : props.track.relatedVocabulary))
+const detail = computed(() => (revoked.value ? undefined : props.track.detail))
+// The row keeps its place while the card is read, so the reading below does not move down afterwards.
+const relatedRowShown = computed(() => detail.value === 'pending' || relatedVocabulary.value.length > 0)
 const relatedPreview = computed(() => relatedVocabularyPreview(relatedVocabulary.value))
 const pronunciations = computed(() => wordPronunciations(props.track.phonetics))
 const readingParagraphs = computed(() => {
   const word = props.track
   if (word.cardReading?.paragraphs.length)
     return word.cardReading.paragraphs
+  if (!word.question)
+    return []
   return [{
     segments: [
       { type: 'text' as const, text: word.question.passageBefore },
@@ -77,7 +85,7 @@ function audioStatus(assetId: string | null | undefined) {
 // A card reading is almost always longer than the view: start with the bottom fade shown, so a card
 // rebuilt after a swipe does not flash it in.
 const readingEnd = useScrollEnd({ viewport: '.ctxa-word-detail-card__reading', content: '.ctxa-word-detail-card__reading-content' }, { atEnd: false })
-watch(() => [props.track.word, props.track.availability], () => void readingEnd.measure(), { immediate: true })
+watch(() => [props.track.word, props.track.availability, props.track.detail], () => void readingEnd.measure(), { immediate: true })
 </script>
 
 <template>
@@ -166,8 +174,15 @@ watch(() => [props.track.word, props.track.availability], () => void readingEnd.
     </view>
 
     <!-- Under the priority row the two 44px-high study rows overlap a little, so both labels keep the same 13px rhythm. -->
-    <view v-if="relatedVocabulary.length" class="flex-none" :class="priorityMeta && priority ? 'mt-[-6px]' : 'mt-[2px]'">
+    <view v-if="relatedRowShown" class="flex-none" :class="priorityMeta && priority ? 'mt-[-6px]' : 'mt-[2px]'">
+      <view v-if="detail === 'pending'" class="min-h-[44px] flex items-center gap-[10px]" aria-hidden="true">
+        <text class="flex-none text-[13px] text-ctxa-ink-secondary font-700 leading-[20px]">
+          关联词
+        </text>
+        <view class="h-[12px] w-[46%] rounded-[6px] bg-ctxa-surface-strong" />
+      </view>
       <view
+        v-else
         class="ctxa-word-detail-card__related mx-[-4px] min-h-[44px] flex items-center gap-[10px] rounded-[10px] px-[4px]"
         hover-class="ctxa-word-detail-card__related--pressed"
         role="button"
@@ -187,7 +202,7 @@ watch(() => [props.track.word, props.track.availability], () => void readingEnd.
     </view>
 
     <!-- Source row: the reading's play and like stay here however far the reading scrolls. -->
-    <view class="h-[32px] flex flex-none items-center justify-between" :class="relatedVocabulary.length ? 'mt-[4px]' : 'mt-[12px]'">
+    <view class="h-[32px] flex flex-none items-center justify-between" :class="relatedRowShown ? 'mt-[4px]' : 'mt-[12px]'">
       <text class="flex-none text-[11.5px] text-ctxa-accent-strong font-700 leading-[16px] tracking-[0.04em]">
         语境阅读 · 非官方内容
       </text>
@@ -212,7 +227,24 @@ watch(() => [props.track.word, props.track.availability], () => void readingEnd.
     </view>
 
     <view class="relative min-h-0 flex-[1_1_0]">
+      <!-- Lines on the pitch of the reading text. -->
+      <view v-if="detail === 'pending'" class="pt-[2px]" role="status" aria-busy="true" aria-label="正在准备语境阅读">
+        <view v-for="width in READING_LINE_WIDTHS" :key="width" class="h-[26.4px] flex items-center">
+          <view class="ctxa-word-detail-card__line h-[14px] rounded-[6px] bg-ctxa-surface-strong" :style="{ width }" />
+        </view>
+      </view>
+      <view v-else-if="detail === 'failed'" class="h-full flex flex-col items-center justify-center gap-ctxa-3" aria-live="polite">
+        <text class="text-[16px] text-ctxa-ink-secondary leading-[1.55]">
+          语境阅读暂时未能加载
+        </text>
+        <view class="w-[200px]">
+          <CtxaButton variant="secondary" @click="live && emit('retry')">
+            重新加载
+          </CtxaButton>
+        </view>
+      </view>
       <scroll-view
+        v-else
         class="ctxa-word-detail-card__reading [overscroll-behavior:contain] absolute left-0 top-0 h-full w-full"
         scroll-y
         enhanced
@@ -258,11 +290,13 @@ watch(() => [props.track.word, props.track.availability], () => void readingEnd.
         </view>
       </scroll-view>
       <view
+        v-if="!detail"
         class="ctxa-word-detail-card__fade ctxa-word-detail-card__fade--top pointer-events-none absolute left-0 right-[6px] top-0 h-[10px]"
         :class="{ 'ctxa-word-detail-card__fade--hidden': readingEnd.atStart.value }"
         aria-hidden="true"
       />
       <view
+        v-if="!detail"
         class="ctxa-word-detail-card__fade ctxa-word-detail-card__fade--bottom pointer-events-none absolute bottom-0 left-0 right-0 h-[16px]"
         :class="{ 'ctxa-word-detail-card__fade--hidden': readingEnd.atEnd.value }"
         aria-hidden="true"
@@ -272,6 +306,18 @@ watch(() => [props.track.word, props.track.availability], () => void readingEnd.
 </template>
 
 <style scoped>
+.ctxa-word-detail-card__line {
+  background-image: linear-gradient(90deg, transparent, var(--ctxa-shimmer), transparent);
+  background-repeat: no-repeat;
+  background-size: 180px 100%;
+  animation: ctxa-word-detail-card-line 1.4s ease-in-out infinite;
+}
+
+@keyframes ctxa-word-detail-card-line {
+  from { background-position: -180px 0; }
+  to { background-position: calc(100% + 180px) 0; }
+}
+
 .ctxa-word-detail-card__fade {
   background: linear-gradient(to top, transparent, var(--ctxa-surface));
   transition: opacity 160ms ease;
@@ -302,6 +348,11 @@ watch(() => [props.track.word, props.track.availability], () => void readingEnd.
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ctxa-word-detail-card__line {
+    background-image: none;
+    animation: none;
+  }
+
   .ctxa-word-detail-card__fade {
     transition: none;
   }

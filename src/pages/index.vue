@@ -272,6 +272,20 @@ const currentPriorityLevel = computed(() => (
 ))
 let nudgeTimer: ReturnType<typeof setTimeout> | undefined
 
+// The word list comes without readings. Cards are read for the group on screen, and for the words a swipe
+// can reach once one is open, so opening the home never reads a whole wordbook.
+const pendingCards = computed(() => {
+  const opened = detailRendered.value
+    ? [currentWord.value, nextWord.value, previousWord.value, nextWord2.value, previousWord2.value]
+    : []
+  const wanted = new Set([...opened, ...words.value.slice(...groupBounds.value)])
+  return [...wanted].flatMap(track => track?.detail === 'pending' ? [track] : [])
+})
+watch(() => pendingCards.value.map(track => `${track.releaseId}/${track.releaseItemId}`).join(), (pending) => {
+  if (pending)
+    void learning.loadWordDetails(pendingCards.value)
+}, { immediate: true })
+
 // When the last card tap happened, so the same tap reaching the home does not fold the drawer.
 let lastCardTap = 0
 
@@ -841,6 +855,7 @@ function continueEntry(entry: ResumeEntry) {
           @related="relatedSheetOpen = true"
           @play="audio.play"
           @like="toggleLike"
+          @retry="learning.loadWordDetails([currentWord])"
         />
       </template>
       <template #action>

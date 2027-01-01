@@ -27,7 +27,7 @@ import type { WordbookId } from '@/domain/wordbooks'
 import { accountRuntimeConfig } from '@/config/account-runtime'
 import { CardReadingLikeUnavailableError } from '@/domain/card-reading-like'
 import { cloneGoalPlan } from '@/domain/goal-plan'
-import { cloneLearningQuestion, cloneLearningWordTrack, getTrackQuestions } from '@/domain/learning-content'
+import { cloneLearningQuestion, cloneLearningWordTrack, getTrackQuestions, reuseReadCards } from '@/domain/learning-content'
 import { viewSessionQuestion } from '@/domain/session-navigation'
 import { createFixtureLearningRepository } from './fixture-repository'
 import {
@@ -95,6 +95,8 @@ export interface LearningDataFacade {
   loadGrowth: () => Promise<LearningDataSnapshot>
   refreshGrowth: () => Promise<LearningDataSnapshot>
   bootstrap: (options?: LearningDataBootstrapOptions) => Promise<LearningDataSnapshot>
+  /** Reads the cards the word list left pending. Each outcome shows on its own track, so nothing is thrown. */
+  loadWordDetails: (keys: readonly TrainingSessionKey[]) => Promise<void>
   getWordTrack: (key: Partial<TrainingSessionKey>) => LearningWordTrack | null
   getWordCardProgress: (key: TrainingSessionKey) => Promise<WordCardProgress | null>
   setActiveWordbook: (wordbookId: WordbookId) => Promise<LearningDataSnapshot>
@@ -220,7 +222,7 @@ export function createLearningDataFacade(
       const lockedWords = target ? source.listLockedWords?.(target) ?? [] : []
       snapshot = {
         ...snapshot,
-        wordTracks: [...snapshot.wordTracks.filter(track => track.wordbookId !== target), ...wordTracks],
+        wordTracks: [...snapshot.wordTracks.filter(track => track.wordbookId !== target), ...reuseReadCards(wordTracks, snapshot.wordTracks)],
         lockedWords: [...snapshot.lockedWords.filter(word => word.wordbookId !== target), ...lockedWords],
         ready: snapshot.ready || target === snapshot.activeWordbookId,
       }
@@ -243,8 +245,66 @@ export function createLearningDataFacade(
       check()
       const [, wordTracks] = await Promise.all([loadBookmarkState(), source.listWordTracks()])
       check()
-      snapshot = { ...snapshot, wordTracks, lockedWords: source.listLockedWords?.() ?? [] }
+      snapshot = { ...snapshot, wordTracks: reuseReadCards(wordTracks, snapshot.wordTracks), lockedWords: source.listLockedWords?.() ?? [] }
     })
+  }
+
+  function updateTracks(match: (track: LearningWordTrack) => boolean, change: (track: LearningWordTrack) => LearningWordTrack) {
+    snapshot = { ...snapshot, wordTracks: snapshot.wordTracks.map(track => match(track) ? change(track) : track) }
+  }
+
+  // Each replaced Release refreshes its list once, so a list that has not caught up cannot loop.
+  const replacedReleases = new Set<string>()
+
+  function loadWordDetail(key: TrainingSessionKey) {
+    return loadResource(`detail:${key.wordbookId}:${key.word}`, async (source, check) => {
+      const track = snapshot.wordTracks.find(item => item.wordbookId === key.wordbookId && item.word === key.word)
+      if (!source.loadWordTrack || !track?.detail || track.availability === 'revoked')
+        return
+      const sameCard = (item: LearningWordTrack) => item.releaseId === track.releaseId && item.releaseItemId === track.releaseItemId
+      if (track.detail === 'failed') {
+        updateTracks(sameCard, item => ({ ...item, detail: 'pending' }))
+        publish()
+      }
+      try {
+        const card = await source.loadWordTrack({ wordbookId: key.wordbookId, word: key.word })
+        check()
+        // The source may already hold a newer Release, whose list is then on its way here.
+        if (sameCard(card))
+          updateTracks(sameCard, () => card)
+      }
+      catch (error) {
+        check()
+        const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
+        if (code === 'RELEASE_REVOKED') {
+          // The list already holds the base meaning, which is all revoked content may show (ADR 0029).
+          updateTracks(item => item.releaseId === track.releaseId, item => ({ ...item, detail: undefined, availability: 'revoked' }))
+          return
+        }
+        if (code === 'WORDBOOK_ACCESS_REQUIRED') {
+          snapshot = {
+            ...snapshot,
+            wordTracks: snapshot.wordTracks.filter(item => !sameCard(item)),
+            lockedWords: [
+              ...snapshot.lockedWords.filter(word => word.wordbookId !== key.wordbookId),
+              ...source.listLockedWords?.(key.wordbookId) ?? [],
+            ],
+          }
+          return
+        }
+        updateTracks(sameCard, item => ({ ...item, detail: 'failed' }))
+        // A newer Release replaced the listed words: read its list, whose cards are pending again.
+        if (code === 'CONTENT_UPDATED' && !replacedReleases.has(track.releaseId)) {
+          replacedReleases.add(track.releaseId)
+          loadLearning(key.wordbookId).catch(() => {})
+        }
+      }
+    })
+  }
+
+  async function loadWordDetails(keys: readonly TrainingSessionKey[]) {
+    // Only an account switch rejects here, and the next account loads its own words.
+    await Promise.all(keys.map(key => loadWordDetail(key).catch(() => {})))
   }
 
   // Serialize this capability so a delayed read cannot overwrite a newer edit or time report.
@@ -486,6 +546,7 @@ export function createLearningDataFacade(
     loadProgress,
     loadGrowth,
     refreshGrowth,
+    loadWordDetails,
 
     getWordTrack(key) {
       const exact = snapshot.wordTracks.find(track => (

@@ -31,6 +31,8 @@ export interface LearningRepository {
   goalPlan?: GoalPlanPort
   /** Learnable words only; words the account cannot study yet are listed by `listLockedWords`. */
   listWordTracks: (wordbookId?: WordbookId) => Promise<LearningWordTrack[]>
+  /** The complete card of a word listed with `detail: 'pending'`; absent on sources that list complete cards. */
+  loadWordTrack?: (key: TrainingSessionKey) => Promise<LearningWordTrack>
   /** Locked words found by the last `listWordTracks` of the same wordbooks (Client ADR 0043). */
   listLockedWords?: (wordbookId?: WordbookId) => LockedWord[]
   listWordbooks: () => Promise<LearningWordbook[]>

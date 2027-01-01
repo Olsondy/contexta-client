@@ -21,18 +21,19 @@ describe('fixture frozen word tracks', () => {
       expect(track.senses.length).toBeGreaterThanOrEqual(1)
       expect(track.senses.length).toBeLessThanOrEqual(2)
       expect(track.relatedVocabulary.length).toBeGreaterThan(0)
-      expect(track.question.source).toBe('非官方内容')
-      expect(track.question.promptTranslation).toBeTruthy()
-      expect(track.question.choices.every(choice => (
+      const question = track.question!
+      expect(question.source).toBe('非官方内容')
+      expect(question.promptTranslation).toBeTruthy()
+      expect(question.choices.every(choice => (
         choice.translation.length > 0 && choice.analysis.length > 0
       ))).toBe(true)
-      expect(track.question.contextAnalysis).toBeTruthy()
-      expect(track.question.choices.find(choice => (
-        choice.id === track.question.closestDistractorChoiceId
+      expect(question.contextAnalysis).toBeTruthy()
+      expect(question.choices.find(choice => (
+        choice.id === question.closestDistractorChoiceId
       ))?.correct).toBe(false)
-      expect(Object.values(track.question.distractorComparison).every(Boolean)).toBe(true)
+      expect(Object.values(question.distractorComparison).every(Boolean)).toBe(true)
       expect(
-        `${track.question.passageBefore}${track.question.highlightedText}${track.question.passageAfter}`,
+        `${question.passageBefore}${question.highlightedText}${question.passageAfter}`,
       ).not.toMatch(/TPO|Louis Comfort Tiffany|canal changed the movement of goods/i)
     }
   })

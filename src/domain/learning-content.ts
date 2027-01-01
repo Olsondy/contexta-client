@@ -87,7 +87,12 @@ export interface LearningWordTrack {
   contextCount: number
   questionCompleted: number
   questionTotal: number
-  question: LearningQuestion
+  question?: LearningQuestion
+  /**
+   * Set while the card holds only what the word list carries: its reading, related words and questions are
+   * still to be read, or could not be read. Absent once the card is complete.
+   */
+  detail?: 'pending' | 'failed'
   learningPriority?: WordFrequencyLevel
   cardReading?: {
     audioAssetId?: string | null
@@ -105,11 +110,10 @@ export function getTrackQuestions(track: LearningWordTrack): LearningQuestionV1[
   if (track.questions?.length)
     return track.questions.map(cloneLearningQuestion)
 
-  return [legacyQuestionToV1(track)]
+  return track.question ? [legacyQuestionToV1(track, track.question)] : []
 }
 
-function legacyQuestionToV1(track: LearningWordTrack): LearningSingleChoiceQuestion {
-  const question = track.question
+function legacyQuestionToV1(track: LearningWordTrack, question: LearningQuestion): LearningSingleChoiceQuestion {
   return {
     questionType: 'single-choice.v1',
     questionId: `${track.wordbookId}:${track.word}:question-1`,
@@ -580,6 +584,18 @@ export function getTrackLearningPriority(
     ?? (exam ? track.frequencyByExam?.[exam] : undefined)
 }
 
+/** Listed words with the complete cards already read from the same Release put back in their place. */
+export function reuseReadCards(listed: readonly LearningWordTrack[], known: readonly LearningWordTrack[]): LearningWordTrack[] {
+  const identity = (track: LearningWordTrack) => `${track.releaseId}/${track.releaseItemId}`
+  const read = new Map(known
+    .filter(track => !track.detail && track.availability !== 'revoked')
+    .map(track => [identity(track), track]))
+  return listed.map((track) => {
+    const card = track.detail ? read.get(identity(track)) : undefined
+    return card ? { ...card, position: track.position } : track
+  })
+}
+
 export function cloneLearningWordTrack(track: LearningWordTrack): LearningWordTrack {
   return {
     ...track,
@@ -591,11 +607,13 @@ export function cloneLearningWordTrack(track: LearningWordTrack): LearningWordTr
     senses: track.senses.map(sense => ({ ...sense })),
     relatedVocabulary: track.relatedVocabulary.map(item => ({ ...item })),
     frequencyByExam: track.frequencyByExam ? { ...track.frequencyByExam } : undefined,
-    question: {
-      ...track.question,
-      choices: track.question.choices.map(choice => ({ ...choice })),
-      distractorComparison: { ...track.question.distractorComparison },
-    },
+    question: track.question
+      ? {
+          ...track.question,
+          choices: track.question.choices.map(choice => ({ ...choice })),
+          distractorComparison: { ...track.question.distractorComparison },
+        }
+      : undefined,
     cardReading: track.cardReading
       ? {
           audioAssetId: track.cardReading.audioAssetId ?? null,

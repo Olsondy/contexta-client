@@ -334,6 +334,17 @@ const nextTrack = computed(() => detailTrackAt(1))
 // One more on each side waits off screen, so the next neighbour slides in rather than popping in.
 const previousTrack2 = computed(() => detailTrackAt(-2))
 const nextTrack2 = computed(() => detailTrackAt(2))
+// The saved list shows meanings only; readings are read for the opened word and the ones a swipe can reach.
+const pendingCards = computed(() => (
+  detailRendered.value
+    ? [currentTrack.value, nextTrack.value, previousTrack.value, nextTrack2.value, previousTrack2.value]
+        .flatMap(track => track?.detail === 'pending' ? [track] : [])
+    : []
+))
+watch(() => pendingCards.value.map(track => `${track.releaseId}/${track.releaseItemId}`).join(), (pending) => {
+  if (pending)
+    void learning.loadWordDetails(pendingCards.value)
+})
 const relatedVocabulary = computed(() => (
   currentTrack.value && currentTrack.value.availability !== 'revoked' ? currentTrack.value.relatedVocabulary : []
 ))
@@ -756,6 +767,7 @@ onUnmounted(() => wordEntry.cancel())
           @related="relatedSheetOpen = true"
           @play="audio.play"
           @like="toggleLike"
+          @retry="learning.loadWordDetails([currentTrack])"
         />
       </template>
       <template #action>

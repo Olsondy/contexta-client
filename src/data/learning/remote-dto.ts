@@ -23,6 +23,7 @@ import { cloneLearningQuestion } from '@/domain/learning-content'
 
 export type RemotePublicWordbook = ServerOperationResponse<'listPublicWordbooks'>['items'][number]
 export type RemotePersonalWordbook = ServerOperationResponse<'listMyWordbooks'>['items'][number]
+export type RemoteReleaseSummary = ServerOperationResponse<'listActiveReleaseItems'>['items'][number]
 export type RemoteReleaseItem = ServerOperationResponse<'getReleaseItem'>
 export type RemoteTrainingSession = ServerOperationResponse<'getTrainingSession'>['session']
 export type RemoteLearningState = ServerOperationResponse<'getMyLearningState'>
@@ -172,6 +173,42 @@ export function mapRemoteSenses(senses: Array<{ partOfSpeech: string, definition
   return senses.map(sense => ({ partOfSpeech: partOfSpeechLabel(sense.partOfSpeech), meaning: sense.definitionZh }))
 }
 
+/** A word as the word list carries it; its reading, related words and questions are read with the card. */
+export function mapRemoteReleaseSummary(
+  dto: RemoteReleaseSummary,
+  release: { releaseId: string, wordbookId: string },
+): LearningWordTrack {
+  const senses = mapRemoteSenses(dto.senses)
+  return {
+    releaseId: release.releaseId,
+    releaseItemId: dto.releaseItemId,
+    position: dto.position,
+    wordId: dto.wordId,
+    wordbookId: release.wordbookId,
+    word: dto.word,
+    phonetics: mapRemotePhonetics(dto.pronunciation),
+    meaning: senses.map(sense => sense.meaning).join('；'),
+    senses,
+    relatedVocabulary: [],
+    examCoverage: '非官方内容',
+    ...(dto.learningPriority ? { learningPriority: dto.learningPriority as WordFrequencyLevel } : {}),
+    contextCount: dto.questionCount,
+    questionCompleted: 0,
+    questionTotal: dto.questionCount,
+    detail: 'pending',
+    availability: 'available',
+  }
+}
+
+function mapRemotePhonetics(pronunciation: RemoteReleaseItem['pronunciation']): LearningWordTrack['phonetics'] {
+  return {
+    uk: pronunciation.uk,
+    us: pronunciation.us,
+    ukAudioAssetId: pronunciation.ukAudioAssetId ?? null,
+    usAudioAssetId: pronunciation.usAudioAssetId ?? null,
+  }
+}
+
 export function mapRemoteReleaseItem(dto: RemoteReleaseItem): LearningWordTrack {
   const questions = dto.questions.map(question => cloneLearningQuestion(question))
   const firstQuestion = questions[0]
@@ -184,12 +221,7 @@ export function mapRemoteReleaseItem(dto: RemoteReleaseItem): LearningWordTrack 
     wordId: dto.wordId,
     wordbookId: dto.wordbookId,
     word: dto.word,
-    phonetics: {
-      uk: dto.pronunciation.uk,
-      us: dto.pronunciation.us,
-      ukAudioAssetId: dto.pronunciation.ukAudioAssetId ?? null,
-      usAudioAssetId: dto.pronunciation.usAudioAssetId ?? null,
-    },
+    phonetics: mapRemotePhonetics(dto.pronunciation),
     meaning: dto.senses.map(sense => sense.definitionZh).join('；'),
     senses: dto.senses.map(sense => ({
       partOfSpeech: partOfSpeechLabel(sense.partOfSpeech),

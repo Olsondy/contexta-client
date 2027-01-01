@@ -50,13 +50,13 @@ function memoryPreferences(stored = new Map<string, unknown>()) {
   return store
 }
 
-function setup(options: { empty?: boolean, phase?: 'prepared' | 'enter' | 'idle', words?: string[], locked?: string[], preferences?: ReturnType<typeof memoryPreferences> } = {}) {
+function setup(options: { empty?: boolean, phase?: 'prepared' | 'enter' | 'idle', words?: string[], pending?: boolean, locked?: string[], preferences?: ReturnType<typeof memoryPreferences> } = {}) {
   const scope = effectScope()
   cleanup.push(() => scope.stop())
   const snapshot = ref({
     activeWordbookId: 'book',
     wordbooks: [options.locked ? { id: 'book', accessTier: 'paid', learnable: 'trial', trialWordCount: options.words?.length ?? 0 } : { id: 'book' }],
-    wordTracks: (options.empty ? [] : options.words ?? ['first', 'second']).map(word => ({ word, wordbookId: 'book', releaseId: 'release', releaseItemId: word, availability: 'available' })),
+    wordTracks: (options.empty ? [] : options.words ?? ['first', 'second']).map(word => ({ word, wordbookId: 'book', releaseId: 'release', releaseItemId: word, availability: 'available', ...(options.pending ? { detail: 'pending' } : {}) })),
     lockedWords: (options.locked ?? []).map((word, index) => ({ word, wordbookId: 'book', releaseItemId: word, wordId: word, position: 100 + index, senses: [], meaning: '' })),
     progress: { completedWordCount: 0, vocabularyTotal: 2 },
     bookmarks: [],
@@ -65,7 +65,7 @@ function setup(options: { empty?: boolean, phase?: 'prepared' | 'enter' | 'idle'
   })
   const account = { currentAccount: ref({ id: 'owner' }), isAuthenticated: ref(true), privacyRequired: ref(false) }
   const progress = vi.fn().mockResolvedValue(practice)
-  const learning = { getWordCardProgress: progress, loadLearning: vi.fn(async () => snapshot.value), listResumeEntries: vi.fn(async () => []) }
+  const learning = { getWordCardProgress: progress, loadLearning: vi.fn(async () => snapshot.value), listResumeEntries: vi.fn(async () => []), loadWordDetails: vi.fn(async (_keys: { word: string }[]) => {}) }
   const show: (() => void)[] = []
   const hide: (() => void)[] = []
   const navigate = vi.fn()
@@ -122,6 +122,24 @@ async function settle() {
   for (let i = 0; i < 8; i++)
     await nextTick()
 }
+
+describe('word cards read on demand', () => {
+  const words = Array.from({ length: 240 }, (_, index) => `word-${index}`)
+
+  it('reads only the group on screen, then the next group and the neighbours of an opened word', async () => {
+    const { api, learning } = setup({ words, pending: true })
+    const requested = () => learning.loadWordDetails.mock.lastCall![0].map(track => track.word)
+    await settle()
+    expect(requested()).toEqual(['word-0', 'word-1', 'word-2', 'word-3'])
+    api.changeGroup(1)
+    await settle()
+    expect(requested()).toEqual(['word-4', 'word-5', 'word-6', 'word-7'])
+    await api.openWord(3)
+    await settle()
+    // The opened word comes first.
+    expect(requested()).toEqual(['word-7', 'word-8', 'word-6', 'word-9', 'word-5', 'word-4'])
+  })
+})
 
 describe('word card loading presentation', () => {
   it.each(['enter', 'idle'] as const)('hands off inside the card when content arrives during %s', async (phase) => {

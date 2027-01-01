@@ -12,7 +12,7 @@ import type { LockedWord } from '@/domain/wordbook-access'
 import { HttpRequestError } from '@/api/request'
 import { CardReadingLikeUnavailableError } from '@/domain/card-reading-like'
 import { RedemptionError } from '@/domain/entitlements'
-import { cloneLearningQuestion } from '@/domain/learning-content'
+import { cloneLearningQuestion, reuseReadCards } from '@/domain/learning-content'
 import { QuestionReportLimitError } from '@/domain/question-report'
 import { listResumableSessions, pickResumableSession } from '@/domain/resume'
 import { OwnShareChallengeError, ShareChallengeNotFoundError, ShareChallengeUnavailableError } from '@/domain/share-challenge'
@@ -26,8 +26,8 @@ import {
   mapRemoteBookmark,
   mapRemoteLearningProgress,
   mapRemoteReleaseItem,
+  mapRemoteReleaseSummary,
   mapRemoteResumableSessions,
-  mapRemoteSenses,
   mapRemoteStatistics,
   mapRemoteTodaySummary,
   mapRemoteTrainingSession,
@@ -207,25 +207,14 @@ function createLocalId(): string {
 }
 
 /** Leaves room under the WeChat limit of 10 parallel requests for the other home resources. */
-const RELEASE_ITEM_CONCURRENCY = 6
+const CONTENT_READ_CONCURRENCY = 6
 
-/** Runs the operation over every item in parallel; the first failure stops further items from starting. */
-async function forEachConcurrently<Item>(items: Item[], limit: number, operation: (item: Item, index: number) => Promise<void>) {
-  let next = 0
-  let failed = false
-  async function work() {
-    while (!failed && next < items.length) {
-      const index = next++
-      try {
-        await operation(items[index]!, index)
-      }
-      catch (error) {
-        failed = true
-        throw error
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, work))
+/** A busy Server answers 429 or 503; reading content again shortly after is safe. */
+const BUSY_STATUS_CODES = new Set([429, 503])
+const BUSY_RETRY_DELAYS_MS = [600, 1800]
+
+function isBusyError(error: unknown): boolean {
+  return error instanceof HttpRequestError && BUSY_STATUS_CODES.has(error.statusCode ?? 0)
 }
 
 export function createRemoteLearningRepository(
@@ -291,85 +280,140 @@ export function createRemoteLearningRepository(
     return learningStateCache
   }
 
+  let activeContentReads = 0
+  const waitingContentReads: Array<() => void> = []
+
+  /** Reads Release content a few requests at a time and waits out a busy Server. */
+  async function readContent<Response>(request: LearningRemoteRequest): Promise<Response> {
+    if (activeContentReads >= CONTENT_READ_CONCURRENCY)
+      await new Promise<void>(resolve => waitingContentReads.push(resolve))
+    else
+      activeContentReads++
+    try {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await transport.request<Response>(request)
+        }
+        catch (error) {
+          const delay = BUSY_RETRY_DELAYS_MS[attempt]
+          if (delay === undefined || !isBusyError(error))
+            throw error
+          await new Promise(resolve => setTimeout(resolve, delay))
+        }
+      }
+    }
+    finally {
+      // A finished read hands its place to the next one, so the count only drops when none waits.
+      const next = waitingContentReads.shift()
+      if (next)
+        next()
+      else
+        activeContentReads--
+    }
+  }
+
   const pendingReleaseItems = new Map<string, Promise<LearningWordTrack>>()
 
-  /** A published Release never changes, so an item already read from it is reused. */
-  function loadReleaseItem(releaseId: string, releaseItemId: string): Promise<LearningWordTrack> {
-    const cached = tracksCache.find(track => (
-      track.releaseItemId === releaseItemId && track.releaseId === releaseId && track.availability !== 'revoked'
-    ))
-    if (cached)
-      return Promise.resolve(cached)
+  function lockWord(track: LearningWordTrack) {
+    if (!track.releaseItemId || !track.wordId)
+      return
+    const { releaseItemId, wordId, wordbookId, word, senses, meaning, phonetics } = track
+    tracksCache = tracksCache.filter(item => item.releaseItemId !== releaseItemId)
+    lockedCache = [
+      ...lockedCache.filter(item => item.releaseItemId !== releaseItemId),
+      {
+        wordbookId,
+        releaseItemId,
+        wordId,
+        word,
+        position: track.position ?? 0,
+        senses,
+        meaning,
+        phonetics: { us: phonetics.us, uk: phonetics.uk },
+        questionCount: track.questionTotal,
+      },
+    ]
+  }
+
+  async function loadWordTrack(key: { wordbookId: string, word: string }): Promise<LearningWordTrack> {
+    const track = await findTrack(key.wordbookId, key.word)
+    const { releaseId, releaseItemId } = track
+    if (!track.detail || !releaseItemId)
+      return track
     const pending = pendingReleaseItems.get(releaseItemId)
     if (pending)
       return pending
-    const request = transport.request<ServerOperationResponse<'getReleaseItem'>>({
+    const request = readContent<ServerOperationResponse<'getReleaseItem'>>({
       method: 'GET',
       path: LEARNING_API_PATHS.releaseItem(releaseItemId),
-    }).then(mapRemoteReleaseItem).finally(() => pendingReleaseItems.delete(releaseItemId))
+    }).then((response) => {
+      const card = { ...mapRemoteReleaseItem(response), position: track.position }
+      tracksCache = tracksCache.map(item => (
+        item.releaseItemId === releaseItemId && item.releaseId === releaseId ? card : item
+      ))
+      return card
+    }).catch((error) => {
+      // An entitlement can end between the word list and this read.
+      if (isAccessRequiredError(error))
+        lockWord(track)
+      else if (isRevokedError(error))
+        tracksCache = tracksCache.map(item => item.releaseId === releaseId ? { ...item, availability: 'revoked' } : item)
+      return normalizeContentError(error)
+    }).finally(() => pendingReleaseItems.delete(releaseItemId))
     pendingReleaseItems.set(releaseItemId, request)
     return request
   }
 
+  async function listWordbookWords(wordbook: Awaited<ReturnType<typeof loadWordbooks>>[number]) {
+    const trialOnly = isTrialOnly(wordbook)
+    const tracks: LearningWordTrack[] = []
+    const locked: LockedWord[] = []
+    let cursor: string | undefined
+    do {
+      const page = await readContent<ServerOperationResponse<'listActiveReleaseItems'>>({
+        method: 'GET',
+        path: LEARNING_API_PATHS.releaseItems(wordbook.id),
+        query: { limit: '100', ...(cursor ? { cursor } : {}) },
+      })
+      for (const summary of page.items) {
+        const track = mapRemoteReleaseSummary(summary, { releaseId: page.releaseId, wordbookId: wordbook.id })
+        if (!trialOnly || summary.access !== 'paid') {
+          tracks.push(track)
+          continue
+        }
+        locked.push({
+          wordbookId: wordbook.id,
+          releaseItemId: summary.releaseItemId,
+          wordId: summary.wordId,
+          word: summary.word,
+          position: summary.position,
+          senses: track.senses,
+          meaning: track.meaning,
+          phonetics: { us: summary.pronunciation.us, uk: summary.pronunciation.uk },
+          questionCount: summary.questionCount,
+        })
+      }
+      cursor = page.nextCursor ?? undefined
+    } while (cursor)
+    return { tracks, locked }
+  }
+
+  /**
+   * The words of the wordbooks from their word lists alone. Reading every card here would send one request
+   * per word, so a card stays `detail: 'pending'` until `loadWordTrack` reads it.
+   */
   async function listTracks(wordbookId?: string): Promise<LearningWordTrack[]> {
     const wordbooks = wordbooksCache.length ? wordbooksCache : await loadWordbooks()
     const targets = wordbooks.filter(item => (
       item.availability !== 'revoked' && (!wordbookId || item.id === wordbookId)
     ))
-    const loaded: LearningWordTrack[] = []
-    const locked: LockedWord[] = []
-    for (const wordbook of targets) {
-      const trialOnly = isTrialOnly(wordbook)
-      let cursor: string | undefined
-      do {
-        const page = await transport.request<ServerOperationResponse<'listActiveReleaseItems'>>({
-          method: 'GET',
-          path: LEARNING_API_PATHS.releaseItems(wordbook.id),
-          query: { limit: '100', ...(cursor ? { cursor } : {}) },
-        })
-        // Kept by index so parallel reads cannot change the order of the Release.
-        const results: Array<{ track: LearningWordTrack } | { locked: LockedWord }> = []
-        await forEachConcurrently(page.items, RELEASE_ITEM_CONCURRENCY, async (summary, index) => {
-          const senses = mapRemoteSenses(summary.senses)
-          const lockedWord: LockedWord = {
-            wordbookId: wordbook.id,
-            releaseItemId: summary.releaseItemId,
-            wordId: summary.wordId,
-            word: summary.word,
-            position: summary.position,
-            senses,
-            meaning: senses.map(sense => sense.meaning).join('；'),
-            phonetics: { us: summary.pronunciation.us, uk: summary.pronunciation.uk },
-            questionCount: summary.questionCount,
-          }
-          // Locked words never load their card: the Server refuses it without an entitlement.
-          if (trialOnly && summary.access === 'paid') {
-            results[index] = { locked: lockedWord }
-            return
-          }
-          try {
-            const track = await loadReleaseItem(page.releaseId, summary.releaseItemId)
-            results[index] = { track: { ...track, position: summary.position } }
-          }
-          catch (error) {
-            // An entitlement can end between the wordbook list and this read.
-            if (!isAccessRequiredError(error))
-              throw error
-            results[index] = { locked: lockedWord }
-          }
-        })
-        for (const result of results) {
-          if ('track' in result)
-            loaded.push(result.track)
-          else
-            locked.push(result.locked)
-        }
-        cursor = page.nextCursor ?? undefined
-      } while (cursor)
-    }
-    const replaced = (wordbookId: string) => targets.some(wordbook => wordbook.id === wordbookId)
+    const lists = await Promise.all(targets.map(listWordbookWords))
+    // A published Release never changes, so a card already read from it is reused. Looked up after the
+    // last page: a card may have been read while the lists were on their way.
+    const loaded = reuseReadCards(lists.flatMap(list => list.tracks), tracksCache)
+    const replaced = (id: string) => targets.some(wordbook => wordbook.id === id)
     tracksCache = [...tracksCache.filter(track => !replaced(track.wordbookId)), ...loaded]
-    lockedCache = [...lockedCache.filter(word => !replaced(word.wordbookId)), ...locked]
+    lockedCache = [...lockedCache.filter(word => !replaced(word.wordbookId)), ...lists.flatMap(list => list.locked)]
     return loaded
   }
 
@@ -488,6 +532,7 @@ export function createRemoteLearningRepository(
       }
     },
     listWordTracks: listTracks,
+    loadWordTrack,
     listLockedWords: wordbookId => lockedCache
       .filter(word => !wordbookId || word.wordbookId === wordbookId)
       .map(word => ({ ...word })),

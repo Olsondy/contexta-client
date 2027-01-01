@@ -139,15 +139,17 @@ describe('wordbook entitlements over the locked contract', () => {
       },
     })
     const tracks = await repository.listWordTracks(paid.wordbookId)
-    expect(tracks.map(track => track.word)).toEqual(['trial'])
+    expect(tracks.map(track => track.word)).toEqual(['trial', 'refused'])
+    await expect(repository.loadWordTrack!({ wordbookId: paid.wordbookId, word: 'refused' })).rejects.toMatchObject({ code: 'WORDBOOK_ACCESS_REQUIRED' })
     expect(fetched).not.toContain(LEARNING_API_PATHS.releaseItem('paid-item'))
     // A saved word that is locked again can still be removed from the saved list.
     await repository.setBookmark({ wordbookId: paid.wordbookId, word: 'paid', bookmarked: false, changedAt: '2026-12-29T00:00:00.000Z' })
     expect(fetched).toContain(LEARNING_API_PATHS.bookmark('paid-word'))
     const locked = repository.listLockedWords!(paid.wordbookId)
-    expect(locked.map(word => word.word)).toEqual(['refused', 'paid'])
-    expect(locked[1].senses.length).toBe(releaseItem.senses.length)
-    expect(locked[1]).toMatchObject({ phonetics: { us: releaseItem.pronunciation.us }, questionCount: releaseItem.questions.length })
+    expect(locked.map(word => word.word).sort()).toEqual(['paid', 'refused'])
+    const paidWord = locked.find(word => word.word === 'paid')!
+    expect(paidWord.senses.length).toBe(releaseItem.senses.length)
+    expect(paidWord).toMatchObject({ phonetics: { us: releaseItem.pronunciation.us }, questionCount: releaseItem.questions.length })
     expect(tracks[0].position).toBe(1)
   })
 })

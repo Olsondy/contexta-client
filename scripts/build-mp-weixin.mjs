@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { delimiter, join, resolve } from 'node:path'
 import process from 'node:process'
 
@@ -32,3 +32,6 @@ run('scripts/prepare-theme.mjs')
 run('node_modules/@uni-helper/unh/dist/cli.mjs', ['build', 'mp-weixin', '--mode', environment])
 run('scripts/check-mp-generated-output.mjs', ['--env', environment])
 console.log(`Import this folder in WeChat DevTools (${environment}): ${output}`)
+// WeChat takes the upload version by hand, while the app shows the one from package.json.
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+console.log(`上传时请填写版本号：${version}`)

@@ -6,7 +6,10 @@ import { provideNativeTabBar } from '@/composables/useNativeTabBar'
 import { useSessionShortcut } from '@/composables/useSessionShortcut'
 import { useUserAgreementConsent } from '@/composables/useUserAgreementConsent'
 import { bootstrapApplication } from '@/services/application-bootstrap'
+import { afterBrandIntro } from '@/services/brand-intro'
+import { CONSENT_CARD_FONT_WAIT_MS } from '@/services/brand-intro-hold'
 import { checkFirstRunEntry, isFirstRunDeciding, isFirstRunFailed, isFirstRunReading, releaseFirstRunGate } from '@/services/first-run-entry'
+import { fontReadiness } from '@/services/font-readiness'
 import { showToast } from '@/services/toast'
 import { useAccountStore } from '@/stores/account'
 import { usePreferenceStore } from '@/stores/preferences'
@@ -35,12 +38,21 @@ const firstRunFailed = computed(() => Boolean(props.activeNav) && isFirstRunFail
 // Nothing is usable before the current User Agreement is accepted (ADR 0041); primary pages also
 // wait while it is being checked, so content does not flash before the dialog.
 const consent = useUserAgreementConsent({ exempt: () => Boolean(props.agreementGateExempt) })
+// The consent card covers the cold-start intro, so it also waits for the runtime fonts; otherwise a
+// first launch shows its text switching typeface. The wait is capped and never outlives the intro.
+const consentFontsReady = ref(true)
+// #ifdef MP-WEIXIN
+consentFontsReady.value = false
+onUnmounted(fontReadiness.whenSettled(() => consentFontsReady.value = true, CONSENT_CARD_FONT_WAIT_MS))
+afterBrandIntro(() => consentFontsReady.value = true)
+// #endif
+const consentOpen = computed(() => consent.required.value && consentFontsReady.value)
 const agreementChecking = computed(() => Boolean(props.activeNav) && consent.checking.value)
 const sessionBlocked = computed(() => sessionChecking.value || sessionUnavailable.value || consent.required.value || agreementChecking.value || firstRunDeciding.value || firstRunFailed.value)
 // The cold-start brand intro holds while these are still being read, so it is the loading state.
-// Only reads count: a decided first-run navigation itself waits for the intro to end, and a failure
-// or the consent dialog must show at once.
-const introWaiting = computed(() => sessionChecking.value || agreementChecking.value || (Boolean(props.activeNav) && isFirstRunReading(account.currentAccount.value?.id)))
+// Only reads and the consent card's font wait count: a decided first-run navigation itself waits for
+// the intro to end, and a failure must show at once.
+const introWaiting = computed(() => sessionChecking.value || agreementChecking.value || (consent.required.value && !consentOpen.value) || (Boolean(props.activeNav) && isFirstRunReading(account.currentAccount.value?.id)))
 const visible = ref(false)
 const badgeHost = useBadgeCelebrationHost(() => sessionBlocked.value || Boolean(props.badgeCelebrationsBlocked))
 
@@ -213,7 +225,7 @@ function handleBack() {
       <CtxaBottomNav v-if="props.activeNav && !sessionBlocked" :active="props.activeNav" :resumable="shortcut.available.value" :resume-pending="shortcut.pending.value" :busy="shortcut.busy.value" :resume-label="shortcut.label.value" @resume="shortcut.resume" />
       <!-- #endif -->
       <CtxaAgreementConsentDialog
-        :open="consent.required.value"
+        :open="consentOpen"
         :kind="consent.kind.value"
         :needs-privacy="consent.needsPrivacy.value"
         :submitting="consent.submitting.value"
@@ -232,7 +244,7 @@ function handleBack() {
         @close="badgeHost.dismiss"
       />
     </view>
-    <CtxaBrandIntro :enabled="introEnabled" :waiting="introWaiting" :parked="consent.required.value" />
+    <CtxaBrandIntro :enabled="introEnabled" :waiting="introWaiting" :parked="consentOpen" />
   </view>
 </template>
 

@@ -15,6 +15,7 @@
     "build:h5": "node scripts/run-isolated-h5.mjs build",
     "build:mp-weixin": "node scripts/prepare-theme.mjs && unh build mp-weixin",
     "build:mp-weixin:staging": "node scripts/prepare-theme.mjs && unh build mp-weixin --mode staging",
+    "build:mp-weixin:review": "node scripts/prepare-theme.mjs && unh build mp-weixin --mode review && node scripts/check-mp-generated-output.mjs --review",
     "verify:mp-output": "node scripts/check-mp-generated-output.mjs",
     "contract:sync": "node scripts/sync-server-contract.mjs",
     "contract:check": "node scripts/sync-server-contract.mjs --check",

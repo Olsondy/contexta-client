@@ -6,7 +6,10 @@ import { loadEnv } from 'vite'
 import { checkBottomSheetOutput } from './check-mp-bottom-sheet-output.mjs'
 import { assertPageMotionVisibility } from './check-page-motion-css.mjs'
 
-const outputRoot = process.argv[2] || 'dist/build/mp-weixin'
+const args = process.argv.slice(2)
+// A review package (.env.review) uses the production Server for every envVersion.
+const reviewPackage = args.includes('--review')
+const outputRoot = args.find(arg => !arg.startsWith('--')) || 'dist/build/mp-weixin'
 
 const primaryPages = ['pages/index', 'pages/saved/index', 'pages/today/index', 'pages/profile/index']
 const secondaryPages = ['pages/account/index', 'pages/badges/index', 'pages/buddies/index', 'pages/onboarding/index', 'pages/session/index', 'pages/wordbooks/index']
@@ -176,10 +179,12 @@ try {
     return { config: runtimeExports.accountRuntimeConfig, hostReads }
   }
   const localOrigin = loadEnv('development', process.cwd(), 'VITE_').VITE_API_BASE_URL?.trim().replace(/\/+$/, '')
+  const productionOrigin = 'https://api.mycontexta.com'
+  const experienceOrigin = reviewPackage ? productionOrigin : 'https://api-staging.mycontexta.com'
   for (const [version, uploadOrigin] of [
-    ['develop', 'https://api-staging.mycontexta.com'],
-    ['trial', 'https://api-staging.mycontexta.com'],
-    ['release', 'https://api.mycontexta.com'],
+    ['develop', experienceOrigin],
+    ['trial', experienceOrigin],
+    ['release', productionOrigin],
   ]) {
     const { config, hostReads } = initializeRuntime(version)
     const expectedOrigin = developmentOutput ? localOrigin : uploadOrigin

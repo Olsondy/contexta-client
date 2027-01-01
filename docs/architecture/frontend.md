@@ -81,7 +81,7 @@ H5 与微信编译器会生成不同的 `src/pages.json` / `src/manifest.json`�
 
 ### 微信同包测试与发布
 
-微信小程序上传统一使用 `pnpm build:mp-weixin`（或 `pnpm build`）。上传构建的同一代码包包含两个公开 API Origin，由 `adapters/wechat-environment.ts` 读取 `wx.getAccountInfoSync().miniProgram.envVersion`，`config/account-runtime.ts` 在模块初始化时选择并冻结地址。本地 `pnpm dev:mp-weixin`（`import.meta.env.DEV=true`）继续使用 `.env.development.local` 的 `VITE_API_BASE_URL`，不读取微信环境，也不要求双地址：
+微信小程序日常上传使用 `pnpm build:mp-weixin`（或 `pnpm build`），提交审核使用 `pnpm build:mp-weixin:review`（见下文）。上传构建的同一代码包包含两个公开 API Origin，由 `adapters/wechat-environment.ts` 读取 `wx.getAccountInfoSync().miniProgram.envVersion`，`config/account-runtime.ts` 在模块初始化时选择并冻结地址。本地 `pnpm dev:mp-weixin`（`import.meta.env.DEV=true`）继续使用 `.env.development.local` 的 `VITE_API_BASE_URL`，不读取微信环境，也不要求双地址：
 
 | 微信运行环境 | 配置变量 | 默认地址 |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ H5 与微信编译器会生成不同的 `src/pages.json` / `src/manifest.json`�
 
 `.env.staging` 与 `.env.production` 均提供这两个地址；原 `build:mp-weixin:staging` 仍兼容，但不再固定整个小程序包的接口环境。单地址 `VITE_API_BASE_URL` 决定本地小程序开发与 H5 的接口，小程序上传构建忽略它。上传包两地址必须齐全且使用 HTTPS；无法读取或识别微信环境时停止初始化，不回退到另一环境或 Mock。本地开发缺少单地址同样拒绝启动，不默认为 staging。账户、上传、学习、伙伴等所有认证请求继续共享同一配置与会话边界；网络失败不触发换环境。
 
-体验版测试通过后可将同一上传包继续提交审核和发布，无需重构建切换地址。代码只判断实际 `envVersion`，不识别审核人员或审核状态；审核访问的环境应在提审预览中核验，确保对应服务可供审核。两个域名需在微信后台配置为合法域名，其中账户头像上传使用的 `uploadFile` 域名也需覆盖。
+提交微信审核的包使用 `pnpm build:mp-weixin:review` 构建：`.env.review` 把两个地址都设为 production，`develop`、`trial`、`release` 因此都连接 production，审核人员不会看到 staging 内容；命令随后自动检查生成产物。该包审核通过后可直接发布，上传为体验版时用于在真机上验证 production。代码只判断实际 `envVersion`，不识别审核人员或审核状态，微信也没有说明审核时返回的取值。日常体验版测试仍用 `pnpm build:mp-weixin`。两个域名需在微信后台配置为合法域名，其中账户头像上传使用的 `uploadFile` 域名也需覆盖。
 
 remote 会话与微信主动退出标记按所选 API 地址隔离；来源不明的旧共享会话不自动导入新命名空间，首次使用新配置可能需要重新登录。设备偏好和安装实例 ID 保留，历史本地数据不因换环境而删除。H5 保留构建时单地址选择方式，发布范围不变。
 

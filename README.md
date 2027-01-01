@@ -55,7 +55,8 @@ Import `dist/dev/mp-weixin` into WeChat DevTools. `pnpm dev:h5` serves the H5 bu
 | `pnpm lint` | Lint code and run the source guardrails |
 | `pnpm type-check` | Check TypeScript types |
 | `pnpm test` | Run the test suites |
-| `pnpm build:mp-weixin` | Build the release WeChat Mini Program (also `pnpm build`) |
+| `pnpm build:mp-weixin:staging` | Build the WeChat Mini Program for the staging Server |
+| `pnpm build:mp-weixin:production` | Build the WeChat Mini Program for the production Server (also `pnpm build`) |
 | `pnpm build:h5` | Build H5 |
 | `pnpm verify:mp-output` | Check the generated Mini Program output |
 
@@ -70,7 +71,7 @@ Project documentation is written in Simplified Chinese.
 
 ## Contributing
 
-Issues and pull requests are welcome. Work on a branch rather than `main`, and write commit messages in English using `<type>: <description>` (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`). Before opening a pull request, run `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build:h5`, `pnpm build:mp-weixin` and `pnpm verify:mp-output`; CI runs the same checks plus a secret scan. Build commands run in production mode and do not read `.env.development.local`, so pass the AppID as CI does, for example `UNI_MP_WEIXIN_APPID=wx0000000000000000 pnpm build:mp-weixin`.
+Issues and pull requests are welcome. Work on a branch rather than `main`, and write commit messages in English using `<type>: <description>` (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`). Before opening a pull request, run `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build:h5`, `pnpm build:mp-weixin:production` and `pnpm verify:mp-output`; CI runs the same checks plus a secret scan. Build commands run in production mode and do not read `.env.development.local`, so pass the AppID as CI does, for example `UNI_MP_WEIXIN_APPID=wx0000000000000000 pnpm build:mp-weixin`.
 
 ## License
 

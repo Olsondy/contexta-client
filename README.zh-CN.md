@@ -55,7 +55,8 @@ pnpm dev:mp-weixin
 | `pnpm lint` | 代码规范与源码护栏检查 |
 | `pnpm type-check` | TypeScript 类型检查 |
 | `pnpm test` | 运行测试 |
-| `pnpm build:mp-weixin` | 构建正式微信小程序（同 `pnpm build`） |
+| `pnpm build:mp-weixin:staging` | 构建连接 staging 的微信小程序 |
+| `pnpm build:mp-weixin:production` | 构建连接 production 的微信小程序（同 `pnpm build`） |
 | `pnpm build:h5` | 构建 H5 |
 | `pnpm verify:mp-output` | 检查小程序生成产物 |
 
@@ -68,7 +69,7 @@ pnpm dev:mp-weixin
 
 ## 参与贡献
 
-欢迎通过 Issue 或 Pull Request 参与。请在分支上工作而不是 `main`，提交信息使用英文 `<type>: <description>`（`feat`、`fix`、`refactor`、`docs`、`test`、`chore`、`perf`、`ci`）。发起 Pull Request 前请运行 `pnpm lint`、`pnpm type-check`、`pnpm test`、`pnpm build:h5`、`pnpm build:mp-weixin` 与 `pnpm verify:mp-output`；CI 会执行相同检查并扫描密钥。构建命令以 production 模式运行，不读取 `.env.development.local`，需要像 CI 一样传入 AppID，例如 `UNI_MP_WEIXIN_APPID=wx0000000000000000 pnpm build:mp-weixin`。
+欢迎通过 Issue 或 Pull Request 参与。请在分支上工作而不是 `main`，提交信息使用英文 `<type>: <description>`（`feat`、`fix`、`refactor`、`docs`、`test`、`chore`、`perf`、`ci`）。发起 Pull Request 前请运行 `pnpm lint`、`pnpm type-check`、`pnpm test`、`pnpm build:h5`、`pnpm build:mp-weixin:production` 与 `pnpm verify:mp-output`；CI 会执行相同检查并扫描密钥。构建命令以 production 模式运行，不读取 `.env.development.local`，需要像 CI 一样传入 AppID，例如 `UNI_MP_WEIXIN_APPID=wx0000000000000000 pnpm build:mp-weixin`。
 
 ## 许可证
 

@@ -1,12 +1,20 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
+import { parseArgs } from 'node:util'
 import { runInNewContext } from 'node:vm'
 import { loadEnv } from 'vite'
 import { checkBottomSheetOutput } from './check-mp-bottom-sheet-output.mjs'
 import { assertPageMotionVisibility } from './check-page-motion-css.mjs'
 
-const outputRoot = process.argv[2] || 'dist/build/mp-weixin'
+const { values: { env: packageEnvironment }, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { env: { type: 'string', default: 'production' } },
+})
+const apiOrigins = { staging: 'https://api-staging.mycontexta.com', production: 'https://api.mycontexta.com' }
+if (!Object.hasOwn(apiOrigins, packageEnvironment))
+  throw new Error('--env must be staging or production')
+const outputRoot = positionals[0] || 'dist/build/mp-weixin'
 
 const primaryPages = ['pages/index', 'pages/saved/index', 'pages/today/index', 'pages/profile/index']
 const secondaryPages = ['pages/account/index', 'pages/badges/index', 'pages/buddies/index', 'pages/onboarding/index', 'pages/session/index', 'pages/wordbooks/index']
@@ -176,10 +184,11 @@ try {
     return { config: runtimeExports.accountRuntimeConfig, hostReads }
   }
   const localOrigin = loadEnv('development', process.cwd(), 'VITE_').VITE_API_BASE_URL?.trim().replace(/\/+$/, '')
+  // The build command picks the Server; a released package always uses production.
   for (const [version, uploadOrigin] of [
-    ['develop', 'https://api-staging.mycontexta.com'],
-    ['trial', 'https://api-staging.mycontexta.com'],
-    ['release', 'https://api.mycontexta.com'],
+    ['develop', apiOrigins[packageEnvironment]],
+    ['trial', apiOrigins[packageEnvironment]],
+    ['release', apiOrigins.production],
   ]) {
     const { config, hostReads } = initializeRuntime(version)
     const expectedOrigin = developmentOutput ? localOrigin : uploadOrigin

@@ -79,19 +79,19 @@ H5 与微信编译器会生成不同的 `src/pages.json` / `src/manifest.json`�
 - 正确答案、固定解析和易混词辨析都是内容 DTO 的确定性字段。页面和状态机不得在作答后调用模型或把 Provider 故障映射为学习状态；
 - Client 保留可空的冻结音频资产引用，不提交任意文本或直接调用 TTS Provider。真实播放器留作独立接入，届时只播放当前 Release Item 或 Session 的冻结音频。
 
-### 微信同包测试与发布
+### 微信打包与发布
 
-微信小程序日常上传使用 `pnpm build:mp-weixin`（或 `pnpm build`），提交审核使用 `pnpm build:mp-weixin:review`（见下文）。上传构建的同一代码包包含两个公开 API Origin，由 `adapters/wechat-environment.ts` 读取 `wx.getAccountInfoSync().miniProgram.envVersion`，`config/account-runtime.ts` 在模块初始化时选择并冻结地址。本地 `pnpm dev:mp-weixin`（`import.meta.env.DEV=true`）继续使用 `.env.development.local` 的 `VITE_API_BASE_URL`，不读取微信环境，也不要求双地址：
+打包命令决定小程序连接的接口，构建后自动检查生成产物：
 
-| 微信运行环境 | 配置变量 | 默认地址 |
-| --- | --- | --- |
-| 本地 `dev:mp-weixin` | `VITE_API_BASE_URL` | `.env.development.local` 中的联调地址 |
-| `develop` / `trial` | `VITE_API_BASE_URL_STAGING` | `https://api-staging.mycontexta.com` |
-| `release` | `VITE_API_BASE_URL_PRODUCTION` | `https://api.mycontexta.com` |
+| 命令 | 开发版 / 体验版 | 正式版 | 用途 |
+| --- | --- | --- | --- |
+| `pnpm dev:mp-weixin` | `.env.development.local` 的 `VITE_API_BASE_URL` | — | 本地联调 |
+| `pnpm build:mp-weixin:staging` | `https://api-staging.mycontexta.com` | `https://api.mycontexta.com` | 体验版测试 |
+| `pnpm build:mp-weixin:production`（同 `pnpm build`） | `https://api.mycontexta.com` | `https://api.mycontexta.com` | 真机验证 production、提交审核和发布 |
 
-`.env.staging` 与 `.env.production` 均提供这两个地址；原 `build:mp-weixin:staging` 仍兼容，但不再固定整个小程序包的接口环境。单地址 `VITE_API_BASE_URL` 决定本地小程序开发与 H5 的接口，小程序上传构建忽略它。上传包两地址必须齐全且使用 HTTPS；无法读取或识别微信环境时停止初始化，不回退到另一环境或 Mock。本地开发缺少单地址同样拒绝启动，不默认为 staging。账户、上传、学习、伙伴等所有认证请求继续共享同一配置与会话边界；网络失败不触发换环境。
+地址来自 `.env.staging` 或 `.env.production` 的 `VITE_API_BASE_URL`。正式版始终使用 `VITE_API_BASE_URL_PRODUCTION`：`adapters/wechat-environment.ts` 读取 `wx.getAccountInfoSync().miniProgram.envVersion`，`config/account-runtime.ts` 在模块初始化时选择并冻结地址，误发布 staging 包也不会让用户连到 staging。两个地址必须齐全且使用 HTTPS；无法读取或识别微信环境时停止初始化，不回退到另一环境或 Mock。本地开发不读取微信环境，缺少地址时拒绝启动，不默认为 staging。账户、上传、学习、伙伴等所有认证请求共享同一配置与会话边界；网络失败不触发换环境。
 
-提交微信审核的包使用 `pnpm build:mp-weixin:review` 构建：`.env.review` 把两个地址都设为 production，`develop`、`trial`、`release` 因此都连接 production，审核人员不会看到 staging 内容；命令随后自动检查生成产物。该包审核通过后可直接发布，上传为体验版时用于在真机上验证 production。代码只判断实际 `envVersion`，不识别审核人员或审核状态，微信也没有说明审核时返回的取值。日常体验版测试仍用 `pnpm build:mp-weixin`。两个域名需在微信后台配置为合法域名，其中账户头像上传使用的 `uploadFile` 域名也需覆盖。
+提交审核只使用 production 包：微信没有说明审核时 `envVersion` 的取值，staging 包可能让审核人员看到 staging 内容。审核通过后发布同一个包，无需重新构建。两个域名需在微信后台配置为合法域名，其中账户头像上传使用的 `uploadFile` 域名也需覆盖。
 
 remote 会话与微信主动退出标记按所选 API 地址隔离；来源不明的旧共享会话不自动导入新命名空间，首次使用新配置可能需要重新登录。设备偏好和安装实例 ID 保留，历史本地数据不因换环境而删除。H5 保留构建时单地址选择方式，发布范围不变。
 
@@ -225,7 +225,7 @@ Learning facade 分别提供词库、学习内容、收藏、进度与统计加�
 3. 在微信真机验证主要状态、Light / Dark、安全区、滚动、触控和核心操作，并以真机结果作为视觉与交互兼容性的最终标准；
 4. 最后验证 375×812 与 390×844 移动 H5 视口及 H5 渐进增强。
 
-仅在开发者工具模拟器出现、真机不复现的视觉差异，不作为生产兼容缺陷修复。无法完成真机验证时必须明确记录为未验证或受阻，不能用 `pnpm build:mp-weixin` 成功或模拟器截图代替真机结论。当前账户与同步实现必须覆盖 fixture/remote repository 契约测试、未登录拒绝学习数据、正式会话断网回显、401/令牌失效、重复提交、弱网恢复和微信小程序真机联调；QQ OAuth、绑定任务重放/过期/冲突、双边数据合并与手机号能力在各自启用前补充对应门槛。
+仅在开发者工具模拟器出现、真机不复现的视觉差异，不作为生产兼容缺陷修复。无法完成真机验证时必须明确记录为未验证或受阻，不能用小程序构建成功或模拟器截图代替真机结论。当前账户与同步实现必须覆盖 fixture/remote repository 契约测试、未登录拒绝学习数据、正式会话断网回显、401/令牌失效、重复提交、弱网恢复和微信小程序真机联调；QQ OAuth、绑定任务重放/过期/冲突、双边数据合并与手机号能力在各自启用前补充对应门槛。
 
 ## 每日三项目标（ADR 0031 / API 8.1.0）
 

@@ -37,7 +37,7 @@ Contexta｜语境自修是面向多种学习用途词本的移动端英语语境
 
 - 平台优先级见 [ADR 0007](docs/decisions/0007-adopt-wechat-mini-program-first-ui-baseline.md) 与 [ADR 0017](docs/decisions/0017-defer-h5-launch-and-reject-cross-account-phone-binding.md)：微信小程序是共享 UI 的首要实现，H5 只能在其稳定基线上渐进增强，不能反过来要求小程序模拟浏览器行为。
 - `min()`、`clamp()`、`aspect-ratio`、`inset`、`100dvh`、`backdrop-filter`、`clip-path`、`mask-image`、`:focus-visible` 等能力不得成为关键几何、内容可见性或核心交互成立的唯一条件，必须有经微信真机验证的基线或降级。
-- 验收顺序：静态检查与测试 → `build:mp-weixin` 与生成物检查 → 开发者工具辅助排查 → 微信真机视觉与触控验收。**禁止**用“能编译”或模拟器截图代替真机验证；只在模拟器出现、真机不复现的差异不作为缺陷修复；未完成真机验证时明确标记为未验证。
+- 验收顺序：静态检查与测试 → `build:mp-weixin:production`（含生成物检查） → 开发者工具辅助排查 → 微信真机视觉与触控验收。**禁止**用“能编译”或模拟器截图代替真机验证；只在模拟器出现、真机不复现的差异不作为缺陷修复；未完成真机验证时明确标记为未验证。
 - 设计令牌必须在实际消费它们的微信原生自定义组件边界内可用；新增或修改共享组件时结合生成物和真机检查 style isolation、slot、主题类与 UnoCSS 全局类的作用域。同一节点不得编译出重复 WXML 事件属性；H5 键盘、hover 等增强按平台隔离，共享模板不要求实现 Enter / Space 键盘激活。
 - 优先复用现有 `Ctxa*` 组件、repository / facade、设计令牌（`ctxa-*`）和路由约定；新增组件前先确认不能复用，涉及领域转换、repository 或状态机时补充 Vitest。
 - `button` 只用于视觉形态就是按钮的控件；图标入口、文本链接、导航项、列表行、卡片、选择项和开关都不用 button，微信 `button open-type` 能力除外。

@@ -9,7 +9,6 @@ export interface AccountRuntimeEnvironment {
   /** @deprecated Use VITE_MOCK_PROVIDER_ENABLED instead. */
   VITE_ACCOUNT_BACKEND_MODE?: string
   VITE_API_BASE_URL?: string
-  VITE_API_BASE_URL_STAGING?: string
   VITE_API_BASE_URL_PRODUCTION?: string
   VITE_API_TIMEOUT_MS?: string
 }
@@ -109,13 +108,13 @@ export function resolveAccountRuntimeConfig(
   const backendMode: AccountBackendMode = mockProviderEnabled ? 'fixture' : 'remote'
   let apiBaseUrl = environment.VITE_API_BASE_URL
   if (!environment.DEV && !mockProviderEnabled && wechatEnvironmentVersion !== null) {
-    // Validate both embedded origins before using either. A release never falls
-    // back to staging, nor does an experience build borrow the production URL.
-    const staging = normalizeApiBaseUrl(environment.VITE_API_BASE_URL_STAGING, backendMode, 'VITE_API_BASE_URL_STAGING')
+    // The build command picks the package's Server. A release always uses production,
+    // so publishing a staging package by mistake cannot send learners to staging.
+    const packaged = normalizeApiBaseUrl(environment.VITE_API_BASE_URL, backendMode)
     const production = normalizeApiBaseUrl(environment.VITE_API_BASE_URL_PRODUCTION, backendMode, 'VITE_API_BASE_URL_PRODUCTION')
-    if (!staging.startsWith('https://') || !production.startsWith('https://'))
-      throw new AccountRuntimeConfigError('WeChat staging and production API origins must use HTTPS.')
-    apiBaseUrl = wechatEnvironmentVersion === 'release' ? production : staging
+    if (!packaged.startsWith('https://') || !production.startsWith('https://'))
+      throw new AccountRuntimeConfigError('WeChat package API origins must use HTTPS.')
+    apiBaseUrl = wechatEnvironmentVersion === 'release' ? production : packaged
   }
 
   return Object.freeze({

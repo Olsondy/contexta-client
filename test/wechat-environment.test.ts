@@ -4,8 +4,7 @@ import { AccountRuntimeConfigError, resolveAccountRuntimeConfig } from '../src/c
 
 const environment = {
   VITE_MOCK_PROVIDER_ENABLED: 'false',
-  VITE_API_BASE_URL: 'http://localhost:3100',
-  VITE_API_BASE_URL_STAGING: 'https://api-staging.mycontexta.com/',
+  VITE_API_BASE_URL: 'https://api-staging.mycontexta.com/',
   VITE_API_BASE_URL_PRODUCTION: 'https://api.mycontexta.com/',
 }
 
@@ -14,13 +13,18 @@ describe('wechat API environment', () => {
     ['develop', 'https://api-staging.mycontexta.com'],
     ['trial', 'https://api-staging.mycontexta.com'],
     ['release', 'https://api.mycontexta.com'],
-  ] as const)('selects %s from one configuration containing both origins', (version, origin) => {
+  ] as const)('selects the origin of a staging package running as %s', (version, origin) => {
     const getAccountInfo = vi.fn(() => ({ miniProgram: { envVersion: version } }))
     const config = resolveAccountRuntimeConfig(environment, readWechatEnvironmentVersion(getAccountInfo))
     expect(config.apiBaseUrl).toBe(origin)
     expect(config.backendMode).toBe('remote')
     expect(Object.isFrozen(config)).toBe(true)
     expect(getAccountInfo).toHaveBeenCalledOnce()
+  })
+
+  it.each(['develop', 'trial', 'release'] as const)('keeps a production package on production when running as %s', (version) => {
+    const production = environment.VITE_API_BASE_URL_PRODUCTION
+    expect(resolveAccountRuntimeConfig({ ...environment, VITE_API_BASE_URL: production }, version).apiBaseUrl).toBe('https://api.mycontexta.com')
   })
 
   it.each([undefined, '', 'unknown'])('refuses to guess when envVersion is %s', (envVersion) => {
@@ -36,7 +40,7 @@ describe('wechat API environment', () => {
   it.each(['develop', 'trial', 'release'] as const)('requires both origins in a %s package', (version) => {
     expect(() => resolveAccountRuntimeConfig({
       ...environment,
-      VITE_API_BASE_URL_STAGING: '',
+      VITE_API_BASE_URL: '',
     }, version)).toThrow(AccountRuntimeConfigError)
     expect(() => resolveAccountRuntimeConfig({
       ...environment,
@@ -52,11 +56,11 @@ describe('wechat API environment', () => {
   })
 
   it('keeps H5 on its build-time URL even when both WeChat origins are present', () => {
-    expect(resolveAccountRuntimeConfig(environment).apiBaseUrl).toBe('http://localhost:3100')
+    expect(resolveAccountRuntimeConfig({ ...environment, VITE_API_BASE_URL: 'http://localhost:3100' }).apiBaseUrl).toBe('http://localhost:3100')
   })
 
   it.each(['develop', 'trial', 'release'] as const)('keeps local development on its configured URL even with host environment %s', (version) => {
-    expect(resolveAccountRuntimeConfig({ ...environment, DEV: true }, version).apiBaseUrl).toBe('http://localhost:3100')
+    expect(resolveAccountRuntimeConfig({ ...environment, VITE_API_BASE_URL: 'http://localhost:3100', DEV: true }, version).apiBaseUrl).toBe('http://localhost:3100')
     expect(resolveAccountRuntimeConfig({
       DEV: true,
       VITE_MOCK_PROVIDER_ENABLED: 'false',

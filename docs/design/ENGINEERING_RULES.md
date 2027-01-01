@@ -17,14 +17,14 @@
 - H5 以居中的移动舞台呈现，小程序占满设备宽度；常规安全区通过 `env(safe-area-inset-*)` 处理，小程序顶部品牌栏额外使用真实菜单胶囊矩形计算左右保留区。带共享 Header 的页面必须在页面 `<script setup>` 顶层直接注册 `onPageScroll`，再把 `scrollTop` 交给共享 `useAppHeaderScroll()`，由 `CtxaAppShell` 将吸附态传给 `CtxaAppHeader`；不得把页面生命周期只注册在微信自定义组件内或藏进 composable。宽屏 H5 的 Header 可以在页面顶部状态对齐移动舞台，但进入吸附态后必须改用浏览器视口顶部坐标，背景从视口顶部开始且不保留舞台圆角。半透明背景必须覆盖状态栏安全区并作为无模糊能力时的稳定降级，支持 `backdrop-filter` 的运行时再渐进增强为模糊效果；颜色统一使用 Light / Dark 语义令牌。
 - 微信小程序全局 WXSS 不使用通配选择器 `*`、`*::before` 或 `*::after`；全局 `box-sizing` 必须列出实际 uni-app 基础元素，基于 `prefers-reduced-motion` 的通配降级规则只在 H5 编译。构建后需确认 `dist/build/mp-weixin/app.wxss` 未生成微信 WXSS 编译器不支持的通配选择器。
 - `min()`、`max()`、`clamp()`、`aspect-ratio`、`inset`、`100dvh`、`backdrop-filter`、`clip-path`、`mask-image` 和 `:focus-visible` 不能成为关键几何、内容可见性或核心交互成立的唯一条件；使用前必须提供经微信真机验证的稳定基线或降级。
-- `pnpm build:mp-weixin` 成功只证明编译完成，开发者工具模拟器也不能代表真机渲染；WXSS、WXML、字体、组件隔离、布局和触控以真机结果作为最终标准。
+- `pnpm build:mp-weixin:production` 成功只证明编译完成，开发者工具模拟器也不能代表真机渲染；WXSS、WXML、字体、组件隔离、布局和触控以真机结果作为最终标准。
 
 ## 微信小程序优先实现流程
 
 涉及共享页面、产品组件、应用壳层、主题、字体、路由交互或样式的任务，按以下顺序实施：
 
 1. 先设计不依赖浏览器 DOM 和高级 CSS 的微信小程序稳定基线；核心内容必须有明确尺寸来源和可操作的降级形态。
-2. 执行 `pnpm build:mp-weixin`，检查对应页面和组件的 WXML / WXSS，而不是只查看终端退出码。
+2. 执行 `pnpm build:mp-weixin:production`，检查对应页面和组件的 WXML / WXSS，而不是只查看终端退出码。
 3. 使用微信开发者工具完成编译、日志、网络、状态复现和基础交互排查；模拟器截图只作辅助，不作为视觉兼容性的最终证据。
 4. 在微信真机验证主要状态、Light / Dark、安全区、滚动、swiper / scroll-view、固定操作区、字体、触控和核心交互。
 5. 最后验证移动 H5，并把 blur、复杂裁切、浏览器键盘焦点或宽屏舞台作为可移除的增强层。
@@ -222,7 +222,7 @@ pnpm build
 涉及共享 UI 时额外运行：
 
 ```bash
-pnpm build:mp-weixin
+pnpm build:mp-weixin:production
 ```
 
 并检查受影响的 `dist/build/mp-weixin/**/*.wxml` 与 `*.wxss`：不得出现重复事件属性、已知不支持的选择器、关键样式丢失或只存在于 H5 的核心尺寸逻辑。领域状态转换和 fixture 内容解析由 Vitest 覆盖。组件和页面变更至少验证默认流程、对应单词路由、异常状态和减少动态效果模式。
@@ -278,7 +278,7 @@ pnpm build:mp-weixin
 - 主工作目录禁止直接运行任何 H5 编译器，包括没有微信开发服务运行时；禁止用切换输出目录、构建后还原配置或手工添加隔离标记绕过限制。`vite.config.ts` 在生成配置的插件运行前调用 `scripts/h5-isolation.mjs` 拦截非隔离 H5（含 SSR）。
 - H5 仅通过 `pnpm build:h5` / `pnpm dev:h5` 运行：`scripts/run-isolated-h5.mjs` 复制当前源码、未提交文件和环境文件到系统临时目录（不含 `.local/` 私有字体原档），共享依赖但不共享源码和生成配置；输入和输出目录强制指向临时副本。构建成功且产物存在后，只复制 H5 产物回 `dist/build/h5`，退出时清理副本。H5 开发也是启动时快照，主目录后续修改需重启 H5 命令。`pnpm dev` 默认启动微信小程序。
 - H5 回归前后核对主目录 `src/pages.json`、`src/manifest.json` 和已有的 `dist/dev/mp-weixin/app.json` / `dist/build/mp-weixin/app.json` 内容不变。禁止同一目录的不同平台编译器并行。误覆盖后先恢复微信配置；必要时重启微信开发服务。恢复后必须检查开发目录 `tabBar.custom: true`、收藏／练习／目标／我的四个入口及自定义栏资源，并触发一次页面热更新再次检查；只检查生产目录或退出码不足以证明恢复。
-- `pnpm verify:mp-output` 检查生产目录；开发目录用 `node scripts/check-mp-generated-output.mjs dist/dev/mp-weixin` 检查。检查包括三个原生 Tab 页面、两套主题的本地图标和 AppShell 内容 slot，以及在缺少全局 `URL` 的环境中加载产物的账户配置模块；环境检查执行真实生成的配置与 adapter，仅替换微信宿主 API：上传构建验证 `develop` / `trial` 访问 staging、`release` 访问 production、未知环境拒绝初始化；本地开发产物验证始终使用 `.env.development.local` 的 `VITE_API_BASE_URL` 且不读取微信环境。产物完整后再进行真机预览。
+- `pnpm verify:mp-output` 检查 production 包，staging 包加 `--env staging`；两个打包命令结束时都会自动运行对应检查。开发目录用 `node scripts/check-mp-generated-output.mjs dist/dev/mp-weixin` 检查。检查包括三个原生 Tab 页面、两套主题的本地图标和 AppShell 内容 slot，以及在缺少全局 `URL` 的环境中加载产物的账户配置模块；环境检查执行真实生成的配置与 adapter，仅替换微信宿主 API：上传构建验证 `develop` / `trial` 访问打包命令选定的接口、`release` 访问 production、未知环境拒绝初始化；本地开发产物验证始终使用 `.env.development.local` 的 `VITE_API_BASE_URL` 且不读取微信环境。产物完整后再进行真机预览。
 - `scripts/check-mp-generated-output.mjs` 按字符串断言生成产物。重构其断言覆盖的页面、组件或文案（入口协调、版本与备案、AppShell、抽屉等）时，必须在同一提交里同步更新断言并本地运行 `pnpm verify:mp-output`；断言应检查约定本身（谁调用、不出现什么），不绑定某个页面的具体实现位置。CI 的 `Check` 工作流以该检查为最后一步，不能以“已知失败”长期带红合并。
 - 自定义栏 `getTabBar().update` 的同步异常必须被隔离，不能从页面 mounted / onShow 冒出并阻断页面渲染；组件启动时也需从当前路由和持久化主题恢复初始状态。
 - 真机检查每次冷启动时首个页面都播放两行品牌开场：`Contexta` 先上移渐显，“语境自修”稍后进入；退场先轻微向左，再以可辨的节奏向右滑出并淡去，盖层最后退场，不出现镂空或旧 Canvas 画面。分别检查 System / Light / Dark 的开场与页面同色系、播放中不跳色；同一进程内连续切换三个 Tab、短暂切到后台再回来和返回首页时不重播。同时检查账户抽屉和嵌套确认框、关闭浮层后恢复及非 Tab 页返回。

@@ -1,5 +1,10 @@
 export const BRAND_INTRO_FONT_WAIT_MS = 3000
 export const BRAND_INTRO_GATE_WAIT_MS = 5000
+/**
+ * How long the consent card waits for fonts, counted from page setup: the intro's 1200 ms to its
+ * resting frame plus the same font wait. Must end before the gate cap, or the intro would leave first.
+ */
+export const CONSENT_CARD_FONT_WAIT_MS = 1200 + BRAND_INTRO_FONT_WAIT_MS
 
 export interface BrandIntroHoldOptions {
   /** Waits for runtime fonts; calls `listener` once settled or after `timeoutMs`; returns a cancel. */
